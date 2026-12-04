@@ -7,7 +7,10 @@ import { criarApp } from '../src/app.js';
 import { criarPool, executarNoTenant } from '../src/compartilhado/db.js';
 import { aplicarMigrations, definirSenhaDoPapel } from '../src/compartilhado/migrations.js';
 import { semearDemonstracao } from '../src/identidade/demonstracao.js';
-import { calcularHash } from '../src/visitas/regras.js';
+import { calcularHash, lerHoje } from '../src/visitas/regras.js';
+
+// A visita só aceita o mês corrente e o anterior: as datas dos testes acompanham o dia em que rodam.
+const HOJE = lerHoje();
 
 const MIGRATIONS = fileURLToPath(new URL('../../../db/migrations', import.meta.url));
 const SENHA_DEMO = 'demo-123';
@@ -82,7 +85,7 @@ describe('visitas e recomendações com PostgreSQL real', () => {
     await banco?.stop();
   });
 
-  const registrarVisita = (token: string, lavouraId: string, safraId = safraDemo.id, data = '2026-11-20') =>
+  const registrarVisita = (token: string, lavouraId: string, safraId = safraDemo.id, data = HOJE) =>
     chamar({ method: 'POST', url: '/api/visitas', token, payload: { lavouraId, safraId, data, diagnostico: 'Ferrugem asiática inicial' } });
   const emitir = (token: string, visitaId: string, itens: unknown[] = [item]) =>
     chamar({ method: 'POST', url: `/api/visitas/${visitaId}/recomendacoes`, token, payload: { itens } });
@@ -141,7 +144,7 @@ describe('visitas e recomendações com PostgreSQL real', () => {
       id: expect.any(String),
       lavouraId: lavouraDemo.id,
       safraId: safraDemo.id,
-      data: '2026-11-20',
+      data: HOJE,
       diagnostico: 'Ferrugem asiática inicial',
       agronomoNome: 'Agrônomo Agro Norte',
     });
@@ -163,7 +166,7 @@ describe('visitas e recomendações com PostgreSQL real', () => {
       produtor: { nome: 'Produtor Agro Norte' },
       lavoura: lavouraCongelada,
       safra: { nome: 'Safra 2026/27' },
-      visita: { data: '2026-11-20', diagnostico: 'Ferrugem asiática inicial' },
+      visita: { data: HOJE, diagnostico: 'Ferrugem asiática inicial' },
       notaLgpd: expect.stringContaining('LGPD'),
     });
     expect(comprovante.itens).toHaveLength(2);
@@ -241,7 +244,7 @@ describe('visitas e recomendações com PostgreSQL real', () => {
     ).json<Lavoura>();
     const visitaVizinha = (await registrarVisita(t.agronomoA, lavouraVizinha.id)).json<Visita>();
     const alheio = (await emitir(t.agronomoA, visitaVizinha.id)).json<Comprovante>();
-    const visitaPropria = (await registrarVisita(t.agronomoA, lavouraDemo.id, safraDemo.id, '2026-11-25')).json<Visita>();
+    const visitaPropria = (await registrarVisita(t.agronomoA, lavouraDemo.id, safraDemo.id, HOJE)).json<Visita>();
     const proprio = (await emitir(t.agronomoA, visitaPropria.id)).json<Comprovante>();
 
     const lista = (await chamar({ url: '/api/recomendacoes', token: t.produtorA })).json<{ protocolo: string }[]>();

@@ -32,7 +32,7 @@ export async function notificarRecomendacao(
   pool: pg.Pool,
   conteudo: unknown,
   notificador: Notificador,
-): Promise<'notificada' | 'repetida'> {
+): Promise<'notificada' | 'repetida' | 'suprimida'> {
   const evento = validarEvento(conteudo);
   if (!evento) throw new ErroPermanente('Evento inválido');
   return executarNoTenant(pool, evento.tenantId, async (client) => {
@@ -44,14 +44,21 @@ export async function notificarRecomendacao(
       await concluir(client, evento.id);
       return 'repetida';
     }
-    const { rows } = await client.query<{ protocolo: string; telefone: string }>(
-      'SELECT r.protocolo, p.telefone FROM recomendacao r JOIN produtor p ON p.id = r.produtor_id WHERE r.id = $1',
+    const { rows } = await client.query<{ protocolo: string; telefone: string; anonimizado: boolean }>(
+      `SELECT r.protocolo, p.telefone, p.anonimizado_em IS NOT NULL AS anonimizado
+       FROM recomendacao r JOIN produtor p ON p.id = r.produtor_id WHERE r.id = $1`,
       [evento.recomendacaoId],
     );
     if (!rows[0]) throw new ErroPermanente(`Recomendação do evento ${evento.id} não encontrada no tenant`);
+    const { protocolo, telefone, anonimizado } = rows[0];
+    // Titular anonimizado não recebe mais nada: o evento se encerra sem envio e a recomendação fica emitida.
+    if (anonimizado) {
+      await concluir(client, evento.id);
+      return 'suprimida';
+    }
     let canal: string;
     try {
-      ({ canal } = await notificador.enviar({ ...rows[0], chaveIdempotencia: evento.id }));
+      ({ canal } = await notificador.enviar({ telefone, protocolo, chaveIdempotencia: evento.id }));
     } catch (erro) {
       // A mensagem do gateway pode repetir o telefone: fica só na causa, que não vai para o log.
       throw new ErroDeEnvio(`Gateway recusou o envio do evento ${evento.id}`, { cause: erro });

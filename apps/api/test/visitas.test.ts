@@ -6,6 +6,7 @@ import {
   gerarProtocolo,
   lerComprovante,
   lerHoje,
+  lerInicioDoMesAnterior,
   montarComprovante,
   montarHistorico,
   NOTA_LGPD,
@@ -38,6 +39,16 @@ describe('validarVisita', () => {
   it('aceita visita de hoje ou passada e recusa data futura', () => {
     expect(validarVisita(visita, '2026-12-01')).toEqual({ valor: visita });
     expect(validarVisita(visita, '2026-11-30')).toEqual({ erro: 'A data da visita não pode ser futura' });
+  });
+
+  it('aceita só o mês corrente e o anterior, inclusive na virada do ano', () => {
+    const naData = (data: string, hoje: string) => validarVisita({ ...visita, data }, hoje);
+    expect(naData('2026-11-01', '2026-12-04')).toHaveProperty('valor');
+    expect(naData('2026-10-31', '2026-12-04')).toEqual({ erro: 'A data da visita deve ser do mês corrente ou do anterior' });
+    expect(naData('2026-12-01', '2027-01-31')).toHaveProperty('valor');
+    expect(naData('2026-11-30', '2027-01-31')).toHaveProperty('erro');
+    expect(lerInicioDoMesAnterior('2027-01-15')).toBe('2026-12-01');
+    expect(lerInicioDoMesAnterior('2026-03-31')).toBe('2026-02-01');
   });
 
   it('exige todos os campos e limita o diagnóstico', () => {

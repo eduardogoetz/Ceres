@@ -35,6 +35,12 @@ export function lerHoje(agora = new Date()): string {
   return HOJE_EM_BRASILIA.format(agora);
 }
 
+// Primeiro dia do mês anterior a hoje (AAAA-MM-DD).
+export function lerInicioDoMesAnterior(hoje: string): string {
+  const [ano, mes] = hoje.split('-').map(Number) as [number, number];
+  return mes === 1 ? `${ano - 1}-12-01` : `${ano}-${String(mes - 1).padStart(2, '0')}-01`;
+}
+
 // lavouraId e safraId fora do formato UUID passam daqui e viram 422 na rota, como referência inexistente.
 export function validarVisita(corpo: unknown, hoje: string): Resultado<DadosVisita> {
   const campos = lerCampos(corpo);
@@ -46,6 +52,8 @@ export function validarVisita(corpo: unknown, hoje: string): Resultado<DadosVisi
     return { erro: `lavouraId, safraId, data (AAAA-MM-DD) e diagnostico (até ${MAXIMO_DIAGNOSTICO} caracteres) são obrigatórios` };
   }
   if (data > hoje) return { erro: 'A data da visita não pode ser futura' };
+  // A assinatura cobra pela data da visita: registrar em mês já fechado mudaria uma cobrança feita.
+  if (data < lerInicioDoMesAnterior(hoje)) return { erro: 'A data da visita deve ser do mês corrente ou do anterior' };
   return { valor: { lavouraId, safraId, data, diagnostico } };
 }
 

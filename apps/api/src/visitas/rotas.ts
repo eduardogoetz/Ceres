@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { ehUuid } from '../agronomico/regras.js';
-import { LAVOURA } from '../agronomico/rotas.js';
+import { anonimizado, LAVOURA, violaAnonimizado } from '../agronomico/rotas.js';
 import { executarNoTenant } from '../compartilhado/db.js';
 import { exigirPapel } from '../identidade/autenticacao.js';
 import {
@@ -24,7 +24,8 @@ import { EVENTO_EMITIDA } from './notificacao.js';
 const VISITA = `v.id, v.lavoura_id AS "lavouraId", v.safra_id AS "safraId", v.data::text AS data, v.diagnostico,
   u.nome AS "agronomoNome"`;
 // Filtro de papel, não de tenant: o produtor só vê recomendações emitidas para ele ($1 papel, $2 usuário).
-const DO_LEITOR = `($1::text <> 'produtor' OR r.produtor_id = (SELECT produtor_id FROM usuario WHERE id = $2::uuid))`;
+// Usuário desativado (titular anonimizado) não lê nada, mesmo com token ainda válido.
+const DO_LEITOR = `($1::text <> 'produtor' OR r.produtor_id = (SELECT produtor_id FROM usuario WHERE id = $2::uuid AND ativo))`;
 const VIOLA_FK = '23503';
 
 type ComId = { Params: { id: string } };
@@ -60,6 +61,7 @@ export async function registrarRotasVisitas(app: FastifyInstance, pool: pg.Pool)
       return resposta.code(201).send(criada);
     } catch (erro) {
       if ((erro as { code?: unknown })?.code === VIOLA_FK) return resposta.code(422).send(referenciaInvalida);
+      if (violaAnonimizado(erro)) return resposta.code(409).send(anonimizado);
       throw erro;
     }
   });
@@ -133,17 +135,21 @@ export async function registrarRotasVisitas(app: FastifyInstance, pool: pg.Pool)
       // A emissão devolve o comprovante: também é leitura e entra na trilha.
       await registrarAcesso(client, requisicao.user.sub, `recomendacao:${protocolo}`);
       return lerComprovante({ conteudo, hash, situacao: criada[0]!.situacao });
+    }).catch((erro: unknown) => {
+      if (violaAnonimizado(erro)) return 'anonimizado' as const;
+      throw erro;
     });
+    if (comprovante === 'anonimizado') return resposta.code(409).send(anonimizado);
     return comprovante ? resposta.code(201).send(comprovante) : resposta.code(404).send(naoEncontrado);
   });
 
   app.get('/api/recomendacoes', todos, async (requisicao) =>
     consultar(
       requisicao,
-      `SELECT r.protocolo, c->>'emitidaEm' AS "emitidaEm", r.situacao, c->'lavoura'->>'nome' AS "lavouraNome",
-              c->'produtor'->>'nome' AS "produtorNome", c->'safra'->>'nome' AS "safraNome"
-       FROM recomendacao r, LATERAL (SELECT r.conteudo::jsonb AS c) congelado
-       WHERE ${DO_LEITOR} ORDER BY r.emitida_em DESC`,
+      // Nomes vêm das colunas geradas do conteúdo congelado (migration 0009); emitidaEm no mesmo formato do comprovante.
+      `SELECT r.protocolo, to_char(r.emitida_em AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "emitidaEm", r.situacao,
+              r.lavoura_nome AS "lavouraNome", r.produtor_nome AS "produtorNome", r.safra_nome AS "safraNome"
+       FROM recomendacao r WHERE ${DO_LEITOR} ORDER BY r.emitida_em DESC`,
       [requisicao.user.papel, requisicao.user.sub],
     ),
   );

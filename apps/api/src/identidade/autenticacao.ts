@@ -58,7 +58,7 @@ export async function registrarAutenticacao(app: FastifyInstance, pool: pg.Pool,
     const usuario = await executarNoTenant(pool, tenantId ?? TENANT_INEXISTENTE, async (client) => {
       const resultado = await client.query<{ id: string; nome: string; papel: Papel; senha_hash: string; revenda: string }>(
         `SELECT u.id, u.nome, u.papel, u.senha_hash, r.nome AS revenda
-         FROM usuario u JOIN revenda r ON r.id = u.tenant_id WHERE u.email = $1`,
+         FROM usuario u JOIN revenda r ON r.id = u.tenant_id WHERE u.email = $1 AND u.ativo`,
         [credenciais.email],
       );
       return resultado.rows[0];

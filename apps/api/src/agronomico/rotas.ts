@@ -5,12 +5,19 @@ import { exigirPapel } from '../identidade/autenticacao.js';
 import { ehUuid, validarLavoura, validarProdutor, validarSafra } from './regras.js';
 
 // Nenhuma query filtra por tenant: executarNoTenant define o tenant e a RLS isola as linhas.
-const PRODUTOR = 'id, nome, telefone, email';
+const PRODUTOR = 'id, nome, telefone, email, anonimizado_em IS NOT NULL AS anonimizado';
 export const LAVOURA = 'id, produtor_id AS "produtorId", nome, cultura, area_ha::float8 AS "areaHa", municipio';
 const SAFRA = 'id, nome, inicio::text AS inicio, fim::text AS fim';
 const VIOLA_FK = '23503';
 const VIOLA_UNICO = '23505';
 const VIOLA_RESTRICAO = '23001';
+// Gatilho titular_anonimizado (migration 0008).
+const TITULAR_ANONIMIZADO = 'CER01';
+
+export function violaAnonimizado(erro: unknown): boolean {
+  return (erro as { code?: unknown })?.code === TITULAR_ANONIMIZADO;
+}
+export const anonimizado = { erro: 'O produtor foi anonimizado e não aceita alterações nem registros novos' };
 
 type ComId = { Params: { id: string } };
 
@@ -56,12 +63,45 @@ export async function registrarRotasAgronomicas(app: FastifyInstance, pool: pg.P
       const dados = validarProdutor(requisicao.body);
       if ('erro' in dados) return resposta.code(400).send(dados);
       const { nome, telefone, email } = dados.valor;
-      const [alterado] = await consultar(
-        requisicao,
-        `UPDATE produtor SET nome = $2, telefone = $3, email = $4 WHERE id = $1 RETURNING ${PRODUTOR}`,
-        [id, nome, telefone, email],
-      );
-      return alterado ?? resposta.code(404).send(naoEncontrado);
+      try {
+        const [alterado] = await consultar(
+          requisicao,
+          `UPDATE produtor SET nome = $2, telefone = $3, email = $4 WHERE id = $1 RETURNING ${PRODUTOR}`,
+          [id, nome, telefone, email],
+        );
+        return alterado ?? resposta.code(404).send(naoEncontrado);
+      } catch (erro) {
+        if (violaAnonimizado(erro)) return resposta.code(409).send(anonimizado);
+        throw erro;
+      }
+    });
+
+    // Exclusão do titular (LGPD): apaga os dados de contato, desativa o usuário ligado e registra na trilha.
+    // Os comprovantes ficam como foram emitidos. Repetir não muda nada e devolve 204.
+    rotas.post<ComId>('/api/produtores/:id/anonimizar', { preHandler: exigirPapel('gerente') }, async (requisicao, resposta) => {
+      const { id } = requisicao.params;
+      if (!ehUuid(id)) return resposta.code(404).send(naoEncontrado);
+      const existe = await executarNoTenant(pool, requisicao.user.tenant_id, async (client) => {
+        const { rows } = await client.query<{ anonimizado: boolean }>(
+          'SELECT anonimizado_em IS NOT NULL AS anonimizado FROM produtor WHERE id = $1 FOR UPDATE',
+          [id],
+        );
+        if (!rows[0]) return false;
+        if (rows[0].anonimizado) return true;
+        await client.query(
+          `UPDATE produtor SET nome = 'Titular anonimizado', telefone = '', email = NULL, anonimizado_em = now() WHERE id = $1`,
+          [id],
+        );
+        // O e-mail precisa continuar único e minúsculo; o id do usuário não identifica a pessoa.
+        await client.query(
+          `UPDATE usuario SET ativo = false, nome = 'Titular anonimizado', email = 'anonimizado-' || id || '@anonimizado.invalid'
+           WHERE produtor_id = $1`,
+          [id],
+        );
+        await client.query('INSERT INTO acesso (usuario_id, recurso) VALUES ($1, $2)', [requisicao.user.sub, `anonimizacao:${id}`]);
+        return true;
+      });
+      return existe ? resposta.code(204).send() : resposta.code(404).send(naoEncontrado);
     });
 
     rotas.delete<ComId>('/api/produtores/:id', async (requisicao, resposta) => {
@@ -99,6 +139,7 @@ export async function registrarRotasAgronomicas(app: FastifyInstance, pool: pg.P
         return resposta.code(201).send(criada);
       } catch (erro) {
         if (violaFk(erro)) return resposta.code(422).send(produtorInvalido);
+        if (violaAnonimizado(erro)) return resposta.code(409).send(anonimizado);
         throw erro;
       }
     });
@@ -126,6 +167,7 @@ export async function registrarRotasAgronomicas(app: FastifyInstance, pool: pg.P
         return alterada ?? resposta.code(404).send(naoEncontrado);
       } catch (erro) {
         if (violaFk(erro)) return resposta.code(422).send(produtorInvalido);
+        if (violaAnonimizado(erro)) return resposta.code(409).send(anonimizado);
         // Gatilho produtor_fixo_com_visitas (migration 0005).
         if ((erro as { code?: unknown })?.code === VIOLA_RESTRICAO) {
           return resposta.code(409).send({ erro: 'A lavoura tem visitas e não pode trocar de produtor' });

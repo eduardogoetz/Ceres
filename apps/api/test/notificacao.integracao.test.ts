@@ -12,7 +12,10 @@ import { aplicarMigrations, definirSenhaDoPapel } from '../src/compartilhado/mig
 import type { Evento } from '../src/compartilhado/outbox.js';
 import { semearDemonstracao } from '../src/identidade/demonstracao.js';
 import { notificadorSimulado, notificarRecomendacao, type Notificador } from '../src/visitas/notificacao.js';
-import { calcularHash } from '../src/visitas/regras.js';
+import { calcularHash, lerHoje } from '../src/visitas/regras.js';
+
+// A visita só aceita o mês corrente e o anterior: as datas dos testes acompanham o dia em que rodam.
+const HOJE = lerHoje();
 import { iniciarWorker, type OpcoesWorker } from '../src/worker-app.js';
 
 const MIGRATIONS = fileURLToPath(new URL('../../../db/migrations', import.meta.url));
@@ -77,7 +80,7 @@ describe('notificação (Fase 3) com PostgreSQL e RabbitMQ reais', () => {
       method: 'POST',
       url: '/api/visitas',
       token,
-      payload: { lavouraId, safraId, data: '2026-11-20', diagnostico: 'Ferrugem asiática inicial' },
+      payload: { lavouraId, safraId, data: HOJE, diagnostico: 'Ferrugem asiática inicial' },
     });
     expect(visita.statusCode).toBe(201);
     const item = { produto: 'Fungicida X', principioAtivo: 'Azoxistrobina', dose: 0.5, unidade: 'L/ha', momento: 'R1' };
