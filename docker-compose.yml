@@ -39,13 +39,17 @@ services:
     command: [node, apps/api/dist/migrar.js]
     environment:
       DATABASE_URL: postgres://ceres_owner:${POSTGRES_PASSWORD}@postgres:5432/ceres
+      CERES_APP_PASSWORD: ${CERES_APP_PASSWORD:?defina no .env}
+      SENHA_DEMO: ${SENHA_DEMO:-}
     depends_on:
       postgres: { condition: service_healthy }
 
   api:
     <<: *api
     environment:
-      DATABASE_URL: postgres://ceres_owner:${POSTGRES_PASSWORD}@postgres:5432/ceres
+      # Papel sem superusuário, sem BYPASSRLS e não dono: a RLS vale para a API.
+      DATABASE_URL: postgres://ceres_app:${CERES_APP_PASSWORD}@postgres:5432/ceres
+      JWT_SECRET: ${JWT_SECRET:?defina no .env}
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:

@@ -9,9 +9,10 @@ tar czf - --exclude=node_modules --exclude=dist --exclude=.git --exclude=.env --
     mkdir -p ~/projects/ceres && cd ~/projects/ceres
     rm -rf apps db docs scripts
     tar xzf -
-    if [ ! -f .env ]; then
-      umask 077
-      sed -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" \
-          -e "s/^RABBITMQ_PASSWORD=.*/RABBITMQ_PASSWORD=$(openssl rand -hex 24)/" .env.example > .env
-    fi
+    umask 077
+    [ -f .env ] || grep -E "^WEB_(BIND|PORT)=" .env.example > .env
+    # Variável ausente no .env ganha valor aleatório; as que já existem não mudam.
+    for var in POSTGRES_PASSWORD RABBITMQ_PASSWORD CERES_APP_PASSWORD JWT_SECRET SENHA_DEMO; do
+      grep -q "^$var=" .env || echo "$var=$(openssl rand -hex 24)" >> .env
+    done
     docker compose up -d --build --wait web worker'
