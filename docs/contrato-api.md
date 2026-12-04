@@ -35,9 +35,9 @@ Revendas `agro-norte` e `campo-sul`. Em cada uma: `agronomo@<slug>.test`, `geren
 
 ## Fase 2
 
-Registros comprováveis: visita, recomendação e itens não são editados nem apagados (o papel da API não tem `UPDATE`/`DELETE` neles). Excluir lavoura com visitas dá 409.
+Registros comprováveis: visita, recomendação e itens não são editados nem apagados (o papel da API não tem `UPDATE`/`DELETE` neles). Excluir lavoura com visitas, ou trocar o produtor dela, dá 409.
 
-Papéis: `agronomo` registra visita e emite recomendação; `agronomo` e `gerente` leem tudo do tenant; `produtor` lê somente recomendações das próprias lavouras (o resto: 404). `POST` de safra: `agronomo` e `gerente`.
+Papéis: `agronomo` registra visita e emite recomendação; `agronomo` e `gerente` leem tudo do tenant; `produtor` lê somente recomendações das próprias lavouras (recomendação alheia: 404; rotas que o papel não usa: 403). `POST` de safra: `agronomo` e `gerente`.
 
 ### Safras
 
