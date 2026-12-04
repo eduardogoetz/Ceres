@@ -4,6 +4,7 @@ import {
   descreverErro,
   formatarData,
   hojeIso,
+  inicioDoMesAnterior,
   useCarga,
   type Comprovante,
   type ItemRecomendacao,
@@ -30,6 +31,10 @@ export function RegistrarVisita() {
   const falha = produtores.erro || lavouras.erro || safras.erro;
   if (falha) return <Erro texto={falha} />;
   if (!produtores.dados || !lavouras.dados || !safras.dados) return <Esqueleto />;
+
+  // Produtor anonimizado não recebe visita nova.
+  const ativos = produtores.dados.filter((p) => !p.anonimizado);
+  const visitaveis = lavouras.dados.filter((l) => ativos.some((p) => p.id === l.produtorId));
 
   const hoje = hojeIso();
   const safraAtual = safras.dados.find((s) => s.inicio <= hoje && hoje <= s.fim) ?? safras.dados[0];
@@ -77,13 +82,13 @@ export function RegistrarVisita() {
         </p>
       )}
 
-      {lavouras.dados.length === 0 || safras.dados.length === 0 ? (
+      {visitaveis.length === 0 || safras.dados.length === 0 ? (
         <Vazio
-          icone={lavouras.dados.length === 0 ? 'lavoura' : 'safra'}
-          titulo={lavouras.dados.length === 0 ? 'Nenhuma lavoura cadastrada' : 'Nenhuma safra cadastrada'}
+          icone={visitaveis.length === 0 ? 'lavoura' : 'safra'}
+          titulo={visitaveis.length === 0 ? 'Nenhuma lavoura disponível para visita' : 'Nenhuma safra cadastrada'}
           texto="A visita é registrada numa lavoura, dentro de uma safra."
           acao={
-            lavouras.dados.length === 0 ? (
+            visitaveis.length === 0 ? (
               <a className="botao" href="#/lavouras">
                 Cadastrar lavoura
               </a>
@@ -100,7 +105,7 @@ export function RegistrarVisita() {
             Lavoura
             <select name="lavouraId" required defaultValue="" {...campo('visita-lavoura', 'Escolha a lavoura visitada.')}>
               <option value="">Selecione…</option>
-              {produtores.dados.map((p) => {
+              {ativos.map((p) => {
                 const doProdutor = lavouras.dados?.filter((l) => l.produtorId === p.id) ?? [];
                 return (
                   doProdutor.length > 0 && (
@@ -135,8 +140,9 @@ export function RegistrarVisita() {
               type="date"
               required
               defaultValue={hoje}
+              min={inicioDoMesAnterior(hoje)}
               max={hoje}
-              {...campo('visita-data', 'Informe a data da visita, no máximo hoje.')}
+              {...campo('visita-data', 'Informe uma data entre o início do mês passado e hoje.')}
             />
             {mensagem('visita-data')}
           </label>

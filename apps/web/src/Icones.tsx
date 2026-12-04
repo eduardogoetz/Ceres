@@ -31,6 +31,11 @@ const DESENHOS = {
       <path d="M4 6h16v15H4zM4 10.5h16M8.5 3v5M15.5 3v5" />
     </>
   ),
+  assinatura: (
+    <>
+      <path d="M3 6h18v12H3zM3 10h18M6.5 14.5h4" />
+    </>
+  ),
   sair: <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" />,
   tema: (
     <>

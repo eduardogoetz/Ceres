@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Icone, type NomeIcone } from './Icones';
 import { useLargo } from './navegacao';
 
@@ -26,6 +26,55 @@ export function Vazio(props: { icone: NomeIcone; titulo: string; texto: string; 
       <p>{props.texto}</p>
       {props.acao}
     </div>
+  );
+}
+
+/** Diálogo para ação sem volta: o foco começa em "Cancelar" e volta a quem abriu ao fechar. */
+export function Confirmacao(props: {
+  titulo: string;
+  acao: string;
+  /** Pedido em andamento: nada fecha nem repete. */
+  enviando?: boolean;
+  aoConfirmar: () => void;
+  aoCancelar: () => void;
+  children?: ReactNode;
+}) {
+  const caixa = useRef<HTMLDialogElement>(null);
+  const cancelar = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const dialogo = caixa.current;
+    const origem = document.activeElement as HTMLElement | null;
+    dialogo?.showModal();
+    // O autoFocus do React age antes do showModal, que então focaria o primeiro botão: o destrutivo.
+    cancelar.current?.focus();
+    return () => {
+      dialogo?.close();
+      origem?.focus();
+    };
+  }, []);
+
+  return (
+    <dialog
+      ref={caixa}
+      className="confirmacao"
+      aria-labelledby="titulo-confirmacao"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!props.enviando) props.aoCancelar();
+      }}
+    >
+      <h2 id="titulo-confirmacao">{props.titulo}</h2>
+      {props.children}
+      <div className="acoes fim">
+        <button type="button" className="perigo-cheio" disabled={props.enviando} onClick={props.aoConfirmar}>
+          {props.acao}
+        </button>
+        <button ref={cancelar} type="button" className="secundario" disabled={props.enviando} onClick={props.aoCancelar}>
+          Cancelar
+        </button>
+      </div>
+    </dialog>
   );
 }
 

@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { formatarData, formatarInstante, formatarNumero, useCarga, type Historico as Dados, type Lavoura, type Safra } from './api';
+import { formatarData, formatarInstante, formatarNumero, useCarga, type Historico as Dados, type Lavoura, type Produtor, type Safra } from './api';
 import { Erro, Esqueleto, Vazio } from './Estados';
 import { irPara } from './navegacao';
+import { SeloAnonimizado } from './Paineis';
 import { Selo } from './Recomendacoes';
 import { FormRecomendacao } from './Visita';
 
 export function Historico({ lavouraId, podeEmitir }: { lavouraId: string | undefined; podeEmitir: boolean }) {
   const lavouras = useCarga<Lavoura[]>('/lavouras');
   const safras = useCarga<Safra[]>('/safras');
+  const produtores = useCarga<Produtor[]>('/produtores');
   const [safraId, setSafraId] = useState('');
   const [emitindo, setEmitindo] = useState<string | null>(null);
   // Com uma única lavoura, ela já vem escolhida.
@@ -16,11 +18,13 @@ export function Historico({ lavouraId, podeEmitir }: { lavouraId: string | undef
     atual ? `/lavouras/${encodeURIComponent(atual)}/historico${safraId ? `?safraId=${encodeURIComponent(safraId)}` : ''}` : null,
   );
 
-  const falha = lavouras.erro || safras.erro;
+  const falha = lavouras.erro || safras.erro || produtores.erro;
   if (falha) return <Erro texto={falha} />;
-  if (!lavouras.dados || !safras.dados) return <Esqueleto />;
+  if (!lavouras.dados || !safras.dados || !produtores.dados) return <Esqueleto />;
 
   const visitas = historico.dados?.safras.reduce((total, s) => total + s.visitas.length, 0) ?? 0;
+
+  const anonimizado = produtores.dados.some((p) => p.anonimizado && p.id === historico.dados?.lavoura.produtorId);
 
   return (
     <section aria-labelledby="titulo-historico">
@@ -66,7 +70,7 @@ export function Historico({ lavouraId, podeEmitir }: { lavouraId: string | undef
         <>
           <p className="ficha">
             <strong>{historico.dados.lavoura.nome}</strong>: {historico.dados.lavoura.cultura},{' '}
-            {formatarNumero(historico.dados.lavoura.areaHa)} ha, {historico.dados.lavoura.municipio}
+            {formatarNumero(historico.dados.lavoura.areaHa)} ha, {historico.dados.lavoura.municipio} {anonimizado && <SeloAnonimizado />}
           </p>
           {visitas === 0 && (
             <Vazio
@@ -74,7 +78,8 @@ export function Historico({ lavouraId, podeEmitir }: { lavouraId: string | undef
               titulo="Nenhuma visita registrada"
               texto={safraId ? 'Esta lavoura ainda não foi visitada nesta safra.' : 'Esta lavoura ainda não foi visitada.'}
               acao={
-                podeEmitir && (
+                podeEmitir &&
+                !anonimizado && (
                   <a className="botao" href="#/visita">
                     Registrar visita
                   </a>
@@ -113,6 +118,7 @@ export function Historico({ lavouraId, podeEmitir }: { lavouraId: string | undef
                         </div>
                       ))}
                       {podeEmitir &&
+                        !anonimizado &&
                         (emitindo === v.id ? (
                           <>
                             <FormRecomendacao

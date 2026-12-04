@@ -1,15 +1,21 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { chamarApi, descreverErro } from './api';
-import { Erro, Esqueleto, useValidacao, Vazio } from './Estados';
+import { Confirmacao, Erro, Esqueleto, useValidacao, Vazio } from './Estados';
 import { Icone, type NomeIcone } from './Icones';
 import { useLargo } from './navegacao';
+
+interface Opcao {
+  valor: string;
+  rotulo: string;
+}
 
 export interface Campo<T> {
   nome: keyof T & string;
   rotulo: string;
   tipo: 'text' | 'tel' | 'email' | 'number' | 'select' | 'date';
   opcional?: boolean;
-  opcoes?: { valor: string; rotulo: string }[];
+  /** Função quando as opções dependem do item em edição (null no cadastro novo). */
+  opcoes?: Opcao[] | ((item: T | null) => Opcao[]);
 }
 
 export interface Coluna<T> {
@@ -32,6 +38,16 @@ interface Propriedades<T> {
   editavel?: boolean;
   /** Ações extras por item, como abrir o histórico. */
   extras?: (item: T) => ReactNode;
+  /** Ajusta cada item recebido; precisa ser uma função estável (fora do componente). */
+  preparar?: (item: T) => T;
+  /** Item que não aceita mais edição. */
+  travado?: (item: T) => boolean;
+  /** Marca ao lado do nome. */
+  selo?: (item: T) => ReactNode;
+  /** Texto do cartão (celular) no lugar das colunas. */
+  resumo?: (item: T) => string | undefined;
+  /** Id do item que recebe o foco quando a lista carregar. */
+  focar?: string | undefined;
 }
 
 /** O que fazer para corrigir o campo. */
@@ -44,26 +60,36 @@ function descreverFalha<T>(campo: Campo<T>): string {
 }
 
 export function Cadastro<T extends { id: string; nome: string }>(props: Propriedades<T>) {
-  const { titulo, singular, icone, feminino = false, dicaVazio, caminho, campos, colunas, editavel = true, extras } = props;
+  const { titulo, singular, icone, feminino = false, dicaVazio, caminho, campos, colunas, editavel = true, extras, preparar, travado, selo, resumo, focar } = props;
   const largo = useLargo();
   const [itens, setItens] = useState<T[] | null>(null);
   const [edicao, setEdicao] = useState<{ item: T | null; versao: number } | null>(null);
   // "onde" é o id do item, "lista" ou "form": a mensagem aparece junto de quem falhou.
   const [erro, setErro] = useState<{ onde: string; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [excluindo, setExcluindo] = useState<T | null>(null);
+  const cabecalho = useRef<HTMLHeadingElement>(null);
+  const focado = useRef(false);
   const { validar, campo: atributos, mensagem, limpar } = useValidacao();
 
   const carregar = useCallback(async () => {
     try {
-      setItens(await chamarApi<T[]>('GET', caminho));
+      const recebidos = await chamarApi<T[]>('GET', caminho);
+      setItens(preparar ? recebidos.map(preparar) : recebidos);
     } catch (falha) {
       setErro({ onde: 'lista', texto: descreverErro(falha) });
     }
-  }, [caminho]);
+  }, [caminho, preparar]);
 
   useEffect(() => {
     void carregar();
   }, [carregar]);
+
+  useEffect(() => {
+    if (!focar || !itens || focado.current) return;
+    focado.current = true;
+    document.getElementById(`linha-${focar}`)?.focus();
+  }, [focar, itens]);
 
   function abrir(item: T | null) {
     setErro(null);
@@ -100,8 +126,12 @@ export function Cadastro<T extends { id: string; nome: string }>(props: Propried
   }
 
   function excluir(item: T) {
-    if (!window.confirm(`Excluir ${singular} "${item.nome}"?`)) return;
-    void executar(item.id, () => chamarApi('DELETE', `${caminho}/${item.id}`));
+    setExcluindo(null);
+    void executar(item.id, async () => {
+      await chamarApi('DELETE', `${caminho}/${item.id}`);
+      // A linha some junto com o botão que tinha o foco.
+      cabecalho.current?.focus();
+    });
   }
 
   function acoes(item: T) {
@@ -110,21 +140,23 @@ export function Cadastro<T extends { id: string; nome: string }>(props: Propried
         {extras?.(item)}
         {editavel && (
           <>
-            <button
-              type="button"
-              className="secundario"
-              disabled={ocupado}
-              aria-label={`Editar ${item.nome}`}
-              onClick={() => abrir(item)}
-            >
-              Editar
-            </button>
+            {!travado?.(item) && (
+              <button
+                type="button"
+                className="secundario"
+                disabled={ocupado}
+                aria-label={`Editar ${item.nome}`}
+                onClick={() => abrir(item)}
+              >
+                Editar
+              </button>
+            )}
             <button
               type="button"
               className="perigo"
               disabled={ocupado}
               aria-label={`Excluir ${item.nome}`}
-              onClick={() => excluir(item)}
+              onClick={() => setExcluindo(item)}
             >
               Excluir
             </button>
@@ -139,7 +171,9 @@ export function Cadastro<T extends { id: string; nome: string }>(props: Propried
   return (
     <section aria-labelledby="titulo-cadastro">
       <div className="cabecalho">
-        <h1 id="titulo-cadastro">{titulo}</h1>
+        <h1 id="titulo-cadastro" ref={cabecalho} tabIndex={-1}>
+          {titulo}
+        </h1>
         {!edicao && (
           <button type="button" onClick={() => abrir(null)}>
             Cadastrar {singular}
@@ -172,7 +206,7 @@ export function Cadastro<T extends { id: string; nome: string }>(props: Propried
                 {campo.tipo === 'select' ? (
                   <select {...comum}>
                     <option value="">Selecione…</option>
-                    {campo.opcoes?.map((opcao) => (
+                    {(typeof campo.opcoes === 'function' ? campo.opcoes(edicao.item) : campo.opcoes)?.map((opcao) => (
                       <option key={opcao.valor} value={opcao.valor}>
                         {opcao.rotulo}
                       </option>
@@ -235,8 +269,10 @@ export function Cadastro<T extends { id: string; nome: string }>(props: Propried
           </thead>
           <tbody>
             {itens.map((item) => (
-              <tr key={item.id}>
-                <th scope="row">{item.nome}</th>
+              <tr key={item.id} id={`linha-${item.id}`} tabIndex={-1}>
+                <th scope="row">
+                  {item.nome} {selo?.(item)}
+                </th>
                 {colunas.map((coluna) => (
                   <td key={coluna.rotulo} className={coluna.numerica ? 'numero' : undefined}>
                     {coluna.valor(item)}
@@ -255,16 +291,19 @@ export function Cadastro<T extends { id: string; nome: string }>(props: Propried
       {itens && itens.length > 0 && !largo && (
         <ul className="cartoes">
           {itens.map((item) => (
-            <li key={item.id} className="cartao linha-cartao">
+            <li key={item.id} id={`linha-${item.id}`} tabIndex={-1} className="cartao linha-cartao">
               <div>
-                <h2>{item.nome}</h2>
+                <h2>
+                  {item.nome} {selo?.(item)}
+                </h2>
                 <p className="meta">
-                  {colunas.map((coluna, i) => (
-                    <span key={coluna.rotulo}>
-                      {i > 0 && ', '}
-                      {coluna.valor(item)}
-                    </span>
-                  ))}
+                  {resumo?.(item) ??
+                    colunas.map((coluna, i) => (
+                      <span key={coluna.rotulo}>
+                        {i > 0 && ', '}
+                        {coluna.valor(item)}
+                      </span>
+                    ))}
                 </p>
               </div>
               {(editavel || extras) && (
@@ -279,6 +318,15 @@ export function Cadastro<T extends { id: string; nome: string }>(props: Propried
             </li>
           ))}
         </ul>
+      )}
+
+      {excluindo && (
+        <Confirmacao
+          titulo={`Excluir ${excluindo.nome}?`}
+          acao="Excluir"
+          aoConfirmar={() => excluir(excluindo)}
+          aoCancelar={() => setExcluindo(null)}
+        />
       )}
     </section>
   );

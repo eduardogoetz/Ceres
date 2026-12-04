@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { chamarApi, descreverErro, formatarData, formatarNumero, type Lavoura, type Produtor, type Safra } from './api';
+import { chamarApi, descreverErro, formatarData, formatarNumero, prepararProdutor, type Lavoura, type Produtor, type Safra } from './api';
 import { Cadastro, type Campo } from './Cadastro';
-import { Erro, Esqueleto } from './Estados';
+import { Confirmacao, Erro, Esqueleto } from './Estados';
 
 const CAMPOS_PRODUTOR: Campo<Produtor>[] = [
   { nome: 'nome', rotulo: 'Nome', tipo: 'text' },
@@ -9,20 +9,106 @@ const CAMPOS_PRODUTOR: Campo<Produtor>[] = [
   { nome: 'email', rotulo: 'E-mail', tipo: 'email', opcional: true },
 ];
 
-export function Produtores() {
+export function SeloAnonimizado() {
+  return <span className="selo">Anonimizado</span>;
+}
+
+export function Produtores({ podeAnonimizar }: { podeAnonimizar: boolean }) {
+  const [alvo, setAlvo] = useState<Produtor | null>(null);
+  const [versao, setVersao] = useState(0);
+  const [anonimizado, setAnonimizado] = useState<string>();
+
   return (
-    <Cadastro<Produtor>
-      titulo="Produtores"
-      singular="produtor"
-      icone="produtor"
-      dicaVazio="Cadastre quem você atende para depois registrar as lavouras."
-      caminho="/produtores"
-      campos={CAMPOS_PRODUTOR}
-      colunas={[
-        { rotulo: 'Telefone', valor: (p) => p.telefone },
-        { rotulo: 'E-mail', valor: (p) => p.email ?? 'Não informado' },
-      ]}
-    />
+    <>
+      {/* A região existe antes do texto para o leitor de tela anunciar. */}
+      <p role="status" className={anonimizado ? 'aviso' : 'so-leitor'}>
+        {anonimizado && 'Produtor anonimizado'}
+      </p>
+      <Cadastro<Produtor>
+        // Trocar a chave recarrega a lista depois de anonimizar.
+        key={versao}
+        titulo="Produtores"
+        singular="produtor"
+        icone="produtor"
+        dicaVazio="Cadastre quem você atende para depois registrar as lavouras."
+        caminho="/produtores"
+        campos={CAMPOS_PRODUTOR}
+        preparar={prepararProdutor}
+        travado={(p) => p.anonimizado}
+        selo={(p) => p.anonimizado && <SeloAnonimizado />}
+        resumo={(p) => (p.anonimizado ? 'Contato apagado' : undefined)}
+        focar={anonimizado}
+        colunas={[
+          { rotulo: 'Telefone', valor: (p) => (p.anonimizado ? 'Apagado' : p.telefone) },
+          { rotulo: 'E-mail', valor: (p) => (p.anonimizado ? 'Apagado' : (p.email ?? 'Não informado')) },
+        ]}
+        extras={(p) =>
+          podeAnonimizar &&
+          !p.anonimizado && (
+            <button type="button" className="perigo" aria-label={`Anonimizar ${p.nome}`} onClick={() => {
+              setAnonimizado(undefined);
+              setAlvo(p);
+            }}>
+              Anonimizar
+            </button>
+          )
+        }
+      />
+      {alvo && (
+        <ConfirmarAnonimizacao
+          produtor={alvo}
+          aoFechar={() => setAlvo(null)}
+          aoConcluir={() => {
+            setAnonimizado(alvo.id);
+            setAlvo(null);
+            setVersao((v) => v + 1);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function ConfirmarAnonimizacao(props: { produtor: Produtor; aoFechar: () => void; aoConcluir: () => void }) {
+  const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  async function anonimizar() {
+    setErro('');
+    setEnviando(true);
+    try {
+      await chamarApi('POST', `/produtores/${props.produtor.id}/anonimizar`);
+      props.aoConcluir();
+    } catch (falha) {
+      setErro(descreverErro(falha));
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Confirmacao
+      titulo={`Anonimizar ${props.produtor.nome}?`}
+      acao={enviando ? 'Anonimizando…' : 'Anonimizar produtor'}
+      enviando={enviando}
+      aoConfirmar={() => void anonimizar()}
+      aoCancelar={props.aoFechar}
+    >
+      <p>
+        <strong>Esta ação não pode ser desfeita.</strong>
+      </p>
+      <h3>Será apagado ou encerrado</h3>
+      <ul>
+        <li>Nome, telefone e e-mail do cadastro, e nome e e-mail do usuário ligado a ele.</li>
+        <li>O acesso do usuário ligado a este produtor, que é desativado.</li>
+        <li>O envio de novas notificações a ele.</li>
+      </ul>
+      <h3>Será conservado</h3>
+      <ul>
+        <li>Os comprovantes já emitidos, exatamente como foram emitidos, por obrigação legal de guarda.</li>
+      </ul>
+      <p>Depois disso o cadastro não pode ser editado nem receber lavoura, visita ou recomendação nova.</p>
+      {erro && <Erro texto={erro} />}
+    </Confirmacao>
   );
 }
 
@@ -31,7 +117,10 @@ export function Lavouras() {
   const [erro, setErro] = useState('');
 
   useEffect(() => {
-    chamarApi<Produtor[]>('GET', '/produtores').then(setProdutores, (falha) => setErro(descreverErro(falha)));
+    chamarApi<Produtor[]>('GET', '/produtores').then(
+      (lista) => setProdutores(lista.map(prepararProdutor)),
+      (falha) => setErro(descreverErro(falha)),
+    );
   }, []);
 
   if (erro) return <Erro texto={erro} />;
@@ -42,7 +131,11 @@ export function Lavouras() {
       nome: 'produtorId',
       rotulo: 'Produtor',
       tipo: 'select',
-      opcoes: produtores.map((p) => ({ valor: p.id, rotulo: p.nome })),
+      // Anonimizado não recebe lavoura nova; só continua na lista da lavoura que já era dele.
+      opcoes: (lavoura) =>
+        produtores
+          .filter((p) => !p.anonimizado || p.id === lavoura?.produtorId)
+          .map((p) => ({ valor: p.id, rotulo: p.nome })),
     },
     { nome: 'nome', rotulo: 'Nome da lavoura', tipo: 'text' },
     { nome: 'cultura', rotulo: 'Cultura', tipo: 'text' },
@@ -52,7 +145,7 @@ export function Lavouras() {
 
   return (
     <>
-      {produtores.length === 0 && (
+      {produtores.every((p) => p.anonimizado) && (
         <p className="aviso">
           Cadastre um produtor antes de criar lavouras. <a href="#/produtores">Ir para produtores</a>
         </p>

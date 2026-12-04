@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Assinatura } from './Assinatura';
 import { guardarSessao, lerSessao, SESSAO_ENCERRADA, type Papel, type Sessao } from './api';
 import { Historico } from './Historico';
 import { CurvasDeNivel, Icone, Marca, type NomeIcone } from './Icones';
@@ -23,6 +24,7 @@ const DESTINOS: Destino[] = [
   { secao: 'lavouras', rotulo: 'Lavouras', icone: 'lavoura', papeis: EQUIPE },
   { secao: 'produtores', rotulo: 'Produtores', icone: 'produtor', papeis: EQUIPE },
   { secao: 'safras', rotulo: 'Safras', icone: 'safra', papeis: EQUIPE },
+  { secao: 'assinatura', rotulo: 'Assinatura', icone: 'assinatura', papeis: ['gerente'] },
 ];
 const CADASTROS = ['lavouras', 'produtores', 'safras'];
 const PAPEIS: Record<Papel, string> = { agronomo: 'Agrônomo', gerente: 'Gerente', produtor: 'Produtor' };
@@ -138,9 +140,11 @@ export function App() {
       ) : secao === 'historico' ? (
         <Historico lavouraId={rota.parametro} podeEmitir={papel === 'agronomo'} />
       ) : secao === 'produtores' ? (
-        <Produtores />
+        <Produtores podeAnonimizar={papel === 'gerente'} />
       ) : secao === 'lavouras' ? (
         <Lavouras />
+      ) : secao === 'assinatura' ? (
+        <Assinatura />
       ) : (
         <Safras />
       )}

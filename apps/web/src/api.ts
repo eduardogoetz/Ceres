@@ -13,6 +13,23 @@ export interface Produtor {
   nome: string;
   telefone: string;
   email: string | null;
+  anonimizado: boolean;
+}
+
+/** O cadastro anonimizado não tem mais nome; todas as telas usam o mesmo rótulo. */
+export function prepararProdutor(p: Produtor): Produtor {
+  return p.anonimizado ? { ...p, nome: 'Produtor anonimizado' } : p;
+}
+
+export interface Assinatura {
+  mes: string;
+  agronomosAtivos: number;
+  visitas: number;
+  franquiaVisitas: number;
+  visitasExcedentes: number;
+  valorAgronomosCentavos: number;
+  valorExcedenteCentavos: number;
+  totalCentavos: number;
 }
 
 export interface Lavoura {
@@ -180,10 +197,20 @@ export function formatarNumero(valor: number): string {
   return valor.toLocaleString('pt-BR', { maximumFractionDigits: 4 });
 }
 
+export function formatarReais(centavos: number): string {
+  return (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
 export function hojeIso(): string {
   const agora = new Date();
   agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset());
   return agora.toISOString().slice(0, 10);
+}
+
+/** Primeiro dia do mês anterior: a visita só pode ser datada no mês corrente ou no anterior. */
+export function inicioDoMesAnterior(hoje: string): string {
+  const [ano = 0, mes = 1] = hoje.split('-').map(Number);
+  return mes === 1 ? `${ano - 1}-12-01` : `${ano}-${String(mes - 1).padStart(2, '0')}-01`;
 }
 
 export const SITUACOES: Record<Situacao, string> = { emitida: 'Emitida', notificada: 'Produtor notificado' };

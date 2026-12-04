@@ -327,6 +327,42 @@ button.largo {
   justify-content: flex-start;
 }
 
+button.perigo-cheio {
+  background: var(--perigo);
+  color: var(--superficie);
+}
+
+.confirmacao {
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.5rem;
+  background: var(--superficie);
+  color: var(--texto);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--sombra-flutuante);
+}
+
+/* Linha que recebe o foco depois de uma ação. */
+[id^='linha-']:focus {
+  outline: 2px solid var(--acento);
+  outline-offset: -2px;
+}
+
+.confirmacao::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+.confirmacao h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.confirmacao ul {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+}
+
 /* Estados */
 
 .erro {
@@ -1295,6 +1331,44 @@ button.largo {
 .rec-historico ul {
   margin: 0;
   padding-left: 1.25rem;
+}
+
+/* Assinatura mensal (.assinatura é a linha de assinatura do comprovante) */
+
+.fatura .total {
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.fatura dl {
+  margin: 0;
+}
+
+.fatura dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--linha);
+}
+
+.fatura dt {
+  font-weight: 600;
+}
+
+.fatura dt small {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--texto-2);
+}
+
+.fatura dd {
+  margin: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Comprovante */
