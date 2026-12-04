@@ -1,0 +1,13 @@
+{
+  "name": "ceres",
+  "private": true,
+  "type": "module",
+  "workspaces": ["apps/*"],
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test -w @ceres/api",
+    "test:integracao": "npm run test:integracao -w @ceres/api"
+  }
+}
