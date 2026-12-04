@@ -32,3 +32,51 @@ Todos obrigatórios; `areaHa` > 0; `produtorId` inexistente no tenant dá 422.
 ### Dados de demonstração
 
 Revendas `agro-norte` e `campo-sul`. Em cada uma: `agronomo@<slug>.test`, `gerente@<slug>.test`, `produtor@<slug>.test`, senha vinda de `SENHA_DEMO`.
+
+## Fase 2
+
+Registros comprováveis: visita, recomendação e itens não são editados nem apagados (o papel da API não tem `UPDATE`/`DELETE` neles). Excluir lavoura com visitas dá 409.
+
+Papéis: `agronomo` registra visita e emite recomendação; `agronomo` e `gerente` leem tudo do tenant; `produtor` lê somente recomendações das próprias lavouras (o resto: 404). `POST` de safra: `agronomo` e `gerente`.
+
+### Safras
+
+`{ "id", "nome", "inicio": "AAAA-MM-DD", "fim": "AAAA-MM-DD" }` · `GET /api/safras` · `POST /api/safras` (201; 409 nome repetido; `fim` > `inicio`)
+
+### Visitas
+
+`{ "id", "lavouraId", "safraId", "data": "AAAA-MM-DD", "diagnostico", "agronomoNome" }`
+
+`POST /api/visitas` `{ lavouraId, safraId, data, diagnostico }` (201; referência inexistente 422; agrônomo vem do token; data futura 400)
+`GET /api/visitas?lavouraId=` · `GET /api/visitas/:id`
+
+### Recomendações
+
+`POST /api/visitas/:id/recomendacoes` `{ "itens": [ { "produto", "principioAtivo", "dose": number > 0, "unidade": "L/ha" | "kg/ha", "momento" } ] }` (ao menos 1 item) → 201 com o comprovante.
+
+`GET /api/recomendacoes` → lista `{ "protocolo", "emitidaEm", "situacao", "lavouraNome", "produtorNome", "safraNome" }`, mais recentes primeiro.
+
+`GET /api/recomendacoes/:protocolo` → comprovante:
+
+```
+{ "protocolo", "situacao": "emitida" | "notificada", "emitidaEm", "hash",
+  "revenda": { "nome" }, "agronomo": { "nome", "crea" },
+  "produtor": { "nome" }, "lavoura": { "id", "nome", "cultura", "areaHa", "municipio" },
+  "safra": { "nome" }, "visita": { "data", "diagnostico" },
+  "itens": [ ... ], "notaLgpd" }
+```
+
+`protocolo` único e não sequencial, formato `CER-AAAA-XXXXXXXX`. O conteúdo é congelado na emissão (editar cadastro depois não muda o comprovante) e `hash` é o SHA-256 dele.
+
+### Histórico
+
+`GET /api/lavouras/:id/historico?safraId=` →
+`{ "lavoura": Lavoura, "safras": [ { "id", "nome", "visitas": [ { ...Visita, "recomendacoes": [ { "protocolo", "emitidaEm", "situacao", "itens" } ] } ] } ] }`, mais recentes primeiro.
+
+### LGPD
+
+Toda leitura de comprovante e de histórico grava trilha de acesso (usuário, recurso, instante). `notaLgpd` informa finalidade e base legal.
+
+### Demonstração
+
+O agrônomo tem CREA fictício. O usuário `produtor@<slug>.test` é ligado a um produtor de demonstração com uma lavoura e uma safra.
