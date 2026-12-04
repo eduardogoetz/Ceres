@@ -1,22 +1,24 @@
-# Revisão de design (04/12/2026)
+# Revisão de design (04/12/2026, segunda rodada)
 
-Conferido como agrônomo (agro-norte), PC 1900x1176 e celular 390x836, temas claro e escuro: nova visita, emissão, comprovante CER-2026-R24K3NML, recomendações, histórico, lavouras, produtores, safras e validação do formulário.
+Revalidado como agrônomo (agro-norte), no PC (1900x1176) e no celular (390x836), nos temas claro e escuro. Emiti uma recomendação nova, `CER-2026-YKWNAXFA`, que chegou à situação "Produtor notificado".
 
-Atende a `docs/design.md`: tokens nos dois temas, barra lateral de 248px, barra inferior com destaque em "Nova visita", tabelas no PC e cartões no celular, estado vazio no histórico, `:focus-visible`, `prefers-reduced-motion`, esqueletos e `@page` A4 com margem de 15mm.
+As 10 correções da primeira rodada passaram:
+- O comprovante não quebra palavras e, no celular, usa uma coluna para produtor e lavoura.
+- Os erros aparecem abaixo do campo e o foco vai ao primeiro inválido.
+- "Consultar" é botão secundário.
+- Os segmentos dos cadastros têm 44px de altura.
+- O cabeçalho do celular mostra a revenda e o nome do usuário.
+- O histórico pré-seleciona a única lavoura e não repete "Safra".
+- Os itens da recomendação ficam em 2 linhas, e passos e cartões usam a mesma largura, 48rem.
+- "Excluir" aparece só como texto vermelho.
 
-## Correções, por prioridade
+No escuro, o comprovante tem contraste de 5.68:1 no selo e de pelo menos 6:1 no resto.
 
-1. **Comprovante: a tabela de itens quebra palavras no meio.** Aparece "Amplig/o", e os cabeçalhos ficam "Dos/e" e "Unidad/e". A causa é o `overflow-wrap: anywhere` herdado do `body`. É o documento legal e sai assim também na impressão. Corrigir com `.itens { overflow-wrap: normal }`, `white-space: nowrap` nas colunas Dose e Unidade e `min-width: 8rem` em Produto.
-2. **Validação usa o balão nativo do navegador.** Aparece "Selecione um item da lista" sobre o campo, fora do padrão e diferente em cada navegador. Corrigir com `noValidate` no `form`, mensagem de 13px em `--perigo` abaixo do campo ligada por `aria-describedby` e foco no primeiro campo inválido. A mensagem diz o que fazer, por exemplo "Escolha a lavoura visitada".
-3. **Comprovante no celular: a grade de 2 colunas quebra nomes.** Fica "Produtor Agro / Norte" e "Talhão / Demonstração". Abaixo de `30rem`, Produtor e Lavoura ocupam a largura toda; Safra e Data da visita continuam lado a lado.
-4. **Verde demais em Recomendações.** "Nova visita" e "Consultar" são os dois primários; no celular são 3 elementos verdes, contando a pílula da barra. "Consultar" passa a secundário (`--superficie-2`). No celular, tirar "Nova visita" do cabeçalho, porque a barra inferior já leva lá.
-5. **Segmentos dos cadastros no celular com 36px de altura.** Ficam abaixo do alvo de 44px. Corrigir com `min-height: 44px` nos `a` e o trilho visual de 36px via padding interno ou pseudo-elemento.
-6. **Cabeçalho do celular repete e trunca.** Mostra "Agro Norte" e, abaixo, "Agrônomo Agro Norte, agrôn…". Deixar só a revenda (15/600) e o nome do usuário (13px `--texto-2`), sem o papel, e não truncar abaixo de 20 caracteres.
-7. **Histórico.** O título da safra sai "Safra Safra 2026/27"; usar só o nome da safra. Com uma única lavoura, pré-selecioná-la em vez de mostrar o estado vazio "Escolha uma lavoura". No PC, aumentar o espaço entre o título e os filtros de 8px para 24px, como nas outras telas.
-8. **Itens da recomendação no PC: 5 campos espremidos em uma linha.** A Dose fica com 76px e o exemplo de "Momento de aplicação" é cortado em "Ex.: pré-emergência,". Usar 2 linhas: Produto e Princípio ativo; Dose, Unidade e Momento (`grid-template-columns: 6rem 6rem 1fr`).
-9. **Larguras desalinhadas em Nova visita no PC.** Os passos têm 48rem, o cartão da visita 40rem e o da recomendação 48rem, então as bordas direitas pulam entre as etapas. Usar 48rem para passos e cartões nas duas etapas.
-10. **"Excluir" vermelho preenchido em toda linha das tabelas.** Fica ruidoso e convida ao clique errado. No PC, usar texto `--perigo` sem fundo, como o botão fantasma, ou mover as ações para o menu "⋯" que o celular já usa. A confirmação continua com o vermelho cheio.
+## Ainda falha
+
+1. **O comprovante mostra o identificador técnico do canal.** Aparece "por whatsapp-simulado em 04/12/2026, 19:22", na tela e na impressão. Em `apps/web/src/Recomendacoes.tsx:18`, `CANAIS` não tem `whatsapp-simulado`, e o código cai no valor cru. O texto deve vir sempre legível: mapear `whatsapp-simulado` para "WhatsApp (simulado)" e trocar o fallback por "mensagem".
+2. **A situação não se atualiza depois de emitir.** O comprovante abre como "Emitida" e só passa a "Produtor notificado" depois de recarregar a página; a notificação chegou em poucos segundos. Enquanto a situação for "Emitida", recarregar a recomendação a cada 3s por até 30s e trocar o selo sem mover o leiaute. O texto de apoio deve ser "Notificando o produtor…" em `--texto-2`, com `aria-live="polite"`.
 
 ## Não conferido
 
-Tela de login (não saí da sessão para não derrubar os portais), papéis gerente e produtor, impressão real (só o CSS de `@media print`), esqueleto visível durante a carga, erro de rede, zoom de 200% e leitor de tela.
+Tela de login, papéis gerente e produtor, impressão real (só o CSS), erro de rede, zoom de 200% e leitor de tela. As capturas de tela do portal saíram borradas nesta rodada; o leiaute e as cores foram conferidos pelo DOM e por estilos computados.

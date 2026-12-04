@@ -27,3 +27,11 @@ Entregue: safras, visitas, recomendações imutáveis com protocolo e hash, comp
 Verificado no servidor: typecheck, 23 testes de unidade e 19 de integração (inclui o fluxo central ponta a ponta).
 
 Revisão de UI: 10 correções em `design-revisao.md`. Não verificado: impressão real, leitor de tela, zoom de 200%.
+
+## Fase 3: outbox, fila, worker e notificação (04/12/2026)
+
+Entregue: outbox transacional, relay e consumidor no worker, idempotência garantida no banco, rodízio por tenant, retentativas, fila morta, replay de eventos sem notificação e envio simulado. Revisão com 7 achados, corrigidos (o envio ao gateway é pelo menos uma vez, com chave de idempotência).
+
+Verificado no servidor: typecheck, 23 testes de unidade e 28 de integração com PostgreSQL e RabbitMQ reais; uma recomendação emitida pela pilha publicada chegou a `notificada`.
+
+Limites conhecidos: nenhum gateway real; o teste de rodízio depende de tempo.

@@ -9,7 +9,7 @@ SaaS multi-tenant de assistência técnica agronômica para revendas de insumos 
 | 0 | Monorepo, Docker Compose, caminho tela → API → banco → tela | concluída |
 | 1 | Autenticação, tenants, RLS, CRUD de produtores e lavouras | concluída |
 | 2 | Visita, recomendação, comprovante, histórico | concluída |
-| 3 | Outbox, fila, worker, notificação, idempotência, fair queuing | pendente |
+| 3 | Outbox, fila, worker, notificação, idempotência, fair queuing | concluída |
 | 4 | Testes de isolamento, idempotência e e2e, CI, SLO | pendente |
 
 ## Como subir

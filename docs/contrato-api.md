@@ -90,3 +90,23 @@ O agrônomo tem CREA fictício. O usuário `produtor@<slug>.test` é ligado a um
 - Falha no envio: novas tentativas com limite; depois, fila de mensagens mortas.
 - Envio simulado (sem gateway real), atrás de uma interface. Notificação registra canal e instante, sem copiar o telefone em log.
 - Após notificar, `situacao` vira `notificada`. O comprovante ganha `"notificacao": { "canal", "enviadaEm" } | null`; o `hash` não muda.
+
+## Fase 4
+
+### Exclusão do titular (LGPD)
+
+`POST /api/produtores/:id/anonimizar` (só `gerente`; 204; repetir é inofensivo). Apaga nome, telefone e e-mail do cadastro, desativa o usuário ligado ao produtor e impede novas notificações a ele. Os comprovantes já emitidos são conservados como foram emitidos (guarda por obrigação legal), o que fica documentado em `docs/lgpd.md`. O objeto produtor ganha `"anonimizado": boolean`; produtor anonimizado não pode ser editado nem receber lavoura ou visita nova (409).
+
+### Assinatura (modelo, sem gateway)
+
+`GET /api/assinatura?mes=AAAA-MM` (só `gerente`):
+`{ "mes", "agronomosAtivos", "visitas", "franquiaVisitas", "visitasExcedentes", "valorAgronomosCentavos", "valorExcedenteCentavos", "totalCentavos" }`
+
+Agrônomo ativo: registrou ao menos uma visita no mês (pela data da visita). Por revenda: 19900 centavos por agrônomo ativo, franquia de 40 visitas por agrônomo ativo (somada), 500 centavos por visita excedente.
+
+### Qualidade
+
+- E2E contra a pilha publicada: registrar visita → emitir → notificada → comprovante íntegro → histórico.
+- Teste de carga sem dependência nova, medindo p95 das rotas principais; meta: 95% abaixo de 1 s. Resultado em `docs/slo.md`.
+- CI em `.github/workflows/ci.yml` (typecheck, unidade, integração, build). Só roda quando o repositório existir.
+- `docs/lgpd.md`: base legal por tratamento, minimização, papéis, trilha, criptografia em trânsito (o que falta: TLS na borda), exclusão.
