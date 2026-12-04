@@ -1,24 +1,42 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { chamarApi, descreverErro } from './api';
+import { Erro, Esqueleto, Vazio } from './Estados';
+import { Icone, type NomeIcone } from './Icones';
+import { useLargo } from './navegacao';
 
 export interface Campo<T> {
   nome: keyof T & string;
   rotulo: string;
-  tipo: 'text' | 'tel' | 'email' | 'number' | 'select';
+  tipo: 'text' | 'tel' | 'email' | 'number' | 'select' | 'date';
   opcional?: boolean;
   opcoes?: { valor: string; rotulo: string }[];
+}
+
+export interface Coluna<T> {
+  rotulo: string;
+  valor: (item: T) => ReactNode;
+  numerica?: boolean;
 }
 
 interface Propriedades<T> {
   titulo: string;
   singular: string;
+  icone: NomeIcone;
+  feminino?: boolean;
+  /** Frase do estado vazio: o que fazer. */
+  dicaVazio: string;
   caminho: string;
   campos: Campo<T>[];
-  resumir: (item: T) => ReactNode;
+  colunas: Coluna<T>[];
+  /** false para registros que a API só deixa criar (safras). */
+  editavel?: boolean;
+  /** Ações extras por item, como abrir o histórico. */
+  extras?: (item: T) => ReactNode;
 }
 
 export function Cadastro<T extends { id: string; nome: string }>(props: Propriedades<T>) {
-  const { titulo, singular, caminho, campos, resumir } = props;
+  const { titulo, singular, icone, feminino = false, dicaVazio, caminho, campos, colunas, editavel = true, extras } = props;
+  const largo = useLargo();
   const [itens, setItens] = useState<T[] | null>(null);
   const [edicao, setEdicao] = useState<{ item: T | null; versao: number } | null>(null);
   // "onde" é o id do item, "lista" ou "form": a mensagem aparece junto de quem falhou.
@@ -75,13 +93,57 @@ export function Cadastro<T extends { id: string; nome: string }>(props: Propried
     void executar(item.id, () => chamarApi('DELETE', `${caminho}/${item.id}`));
   }
 
+  function acoes(item: T) {
+    return (
+      <div className="acoes">
+        {extras?.(item)}
+        {editavel && (
+          <>
+            <button
+              type="button"
+              className="secundario"
+              disabled={ocupado}
+              aria-label={`Editar ${item.nome}`}
+              onClick={() => abrir(item)}
+            >
+              Editar
+            </button>
+            <button
+              type="button"
+              className="perigo"
+              disabled={ocupado}
+              aria-label={`Excluir ${item.nome}`}
+              onClick={() => excluir(item)}
+            >
+              Excluir
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  const erroDoItem = (item: T) => erro?.onde === item.id && <Erro texto={erro.texto} />;
+
   return (
     <section aria-labelledby="titulo-cadastro">
-      <h2 id="titulo-cadastro">{titulo}</h2>
+      <div className="cabecalho">
+        <h1 id="titulo-cadastro">{titulo}</h1>
+        {!edicao && (
+          <button type="button" onClick={() => abrir(null)}>
+            Cadastrar {singular}
+          </button>
+        )}
+      </div>
 
-      {edicao ? (
-        <form key={edicao.versao} onSubmit={salvar} aria-label={`${edicao.item ? 'Editar' : 'Cadastrar'} ${singular}`}>
-          <h3>{edicao.item ? `Editar ${edicao.item.nome}` : `Cadastrar ${singular}`}</h3>
+      {edicao && (
+        <form
+          key={edicao.versao}
+          className="painel formulario"
+          onSubmit={salvar}
+          aria-label={`${edicao.item ? 'Editar' : 'Cadastrar'} ${singular}`}
+        >
+          <h2>{edicao.item ? `Editar ${edicao.item.nome}` : `Cadastrar ${singular}`}</h2>
           {campos.map((campo, indice) => {
             const comum = {
               name: campo.nome,
@@ -114,60 +176,95 @@ export function Cadastro<T extends { id: string; nome: string }>(props: Propried
               </label>
             );
           })}
-          {erro?.onde === 'form' && <p role="alert">{erro.texto}</p>}
-          <div className="acoes">
+          {erro?.onde === 'form' && <Erro texto={erro.texto} />}
+          <div className="acoes fim">
             <button disabled={ocupado}>{ocupado ? 'Salvando…' : 'Salvar'}</button>
             <button type="button" className="secundario" disabled={ocupado} onClick={() => setEdicao(null)}>
               Cancelar
             </button>
           </div>
         </form>
-      ) : (
-        <button type="button" onClick={() => abrir(null)}>
-          Cadastrar {singular}
-        </button>
       )}
 
       {erro?.onde === 'lista' && (
-        <div role="alert">
-          <p>{erro.texto}</p>
-          <button type="button" onClick={() => void executar('lista', async () => {})}>
-            Tentar novamente
-          </button>
-        </div>
+        <Erro texto={erro.texto} aoTentar={() => void executar('lista', async () => {})} />
       )}
-      {!itens && erro?.onde !== 'lista' && <p role="status">Carregando…</p>}
-      {itens?.length === 0 && <p>Nenhum registro ainda.</p>}
+      {!itens && erro?.onde !== 'lista' && <Esqueleto />}
+      {itens?.length === 0 && !edicao && (
+        <Vazio
+          icone={icone}
+          titulo={feminino ? `Nenhuma ${singular} cadastrada` : `Nenhum ${singular} cadastrado`}
+          texto={dicaVazio}
+          acao={
+            <button type="button" onClick={() => abrir(null)}>
+              Cadastrar {singular}
+            </button>
+          }
+        />
+      )}
 
-      <ul>
-        {itens?.map((item) => (
-          <li key={item.id}>
-            <strong>{item.nome}</strong>
-            <div>{resumir(item)}</div>
-            <div className="acoes">
-              <button
-                type="button"
-                className="secundario"
-                disabled={ocupado}
-                aria-label={`Editar ${item.nome}`}
-                onClick={() => abrir(item)}
-              >
-                Editar
-              </button>
-              <button
-                type="button"
-                className="perigo"
-                disabled={ocupado}
-                aria-label={`Excluir ${item.nome}`}
-                onClick={() => excluir(item)}
-              >
-                Excluir
-              </button>
-            </div>
-            {erro?.onde === item.id && <p role="alert">{erro.texto}</p>}
-          </li>
-        ))}
-      </ul>
+      {itens && itens.length > 0 && largo && (
+        <table className="tabela">
+          <thead>
+            <tr>
+              <th scope="col">Nome</th>
+              {colunas.map((coluna) => (
+                <th key={coluna.rotulo} scope="col" className={coluna.numerica ? 'numero' : undefined}>
+                  {coluna.rotulo}
+                </th>
+              ))}
+              <th scope="col">
+                <span className="so-leitor">Ações</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {itens.map((item) => (
+              <tr key={item.id}>
+                <th scope="row">{item.nome}</th>
+                {colunas.map((coluna) => (
+                  <td key={coluna.rotulo} className={coluna.numerica ? 'numero' : undefined}>
+                    {coluna.valor(item)}
+                  </td>
+                ))}
+                <td>
+                  {acoes(item)}
+                  {erroDoItem(item)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {itens && itens.length > 0 && !largo && (
+        <ul className="cartoes">
+          {itens.map((item) => (
+            <li key={item.id} className="cartao linha-cartao">
+              <div>
+                <h2>{item.nome}</h2>
+                <p className="meta">
+                  {colunas.map((coluna, i) => (
+                    <span key={coluna.rotulo}>
+                      {i > 0 && ', '}
+                      {coluna.valor(item)}
+                    </span>
+                  ))}
+                </p>
+              </div>
+              {(editavel || extras) && (
+                <details className="menu">
+                  <summary aria-label={`Ações de ${item.nome}`}>
+                    <Icone nome="mais" />
+                  </summary>
+                  {acoes(item)}
+                </details>
+              )}
+              {erroDoItem(item)}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

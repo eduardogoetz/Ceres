@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 export type Papel = 'agronomo' | 'gerente' | 'produtor';
 
 export interface Sessao {
@@ -70,3 +72,108 @@ export async function chamarApi<T>(metodo: string, caminho: string, corpo?: unkn
 export function descreverErro(falha: unknown): string {
   return falha instanceof Error ? falha.message : 'Erro inesperado.';
 }
+
+export interface Safra {
+  id: string;
+  nome: string;
+  inicio: string;
+  fim: string;
+}
+
+export interface Visita {
+  id: string;
+  lavouraId: string;
+  safraId: string;
+  data: string;
+  diagnostico: string;
+  agronomoNome: string;
+}
+
+export type Unidade = 'L/ha' | 'kg/ha';
+export type Situacao = 'emitida' | 'notificada';
+
+export interface ItemRecomendacao {
+  produto: string;
+  principioAtivo: string;
+  dose: number;
+  unidade: Unidade;
+  momento: string;
+}
+
+export interface RecomendacaoResumo {
+  protocolo: string;
+  emitidaEm: string;
+  situacao: Situacao;
+  lavouraNome: string;
+  produtorNome: string;
+  safraNome: string;
+}
+
+export interface Comprovante {
+  protocolo: string;
+  situacao: Situacao;
+  emitidaEm: string;
+  hash: string;
+  revenda: { nome: string };
+  agronomo: { nome: string; crea: string };
+  produtor: { nome: string };
+  lavoura: Omit<Lavoura, 'produtorId'>;
+  safra: { nome: string };
+  visita: { data: string; diagnostico: string };
+  itens: ItemRecomendacao[];
+  notaLgpd: string;
+}
+
+export interface Historico {
+  lavoura: Lavoura;
+  safras: {
+    id: string;
+    nome: string;
+    visitas: (Visita & {
+      recomendacoes: { protocolo: string; emitidaEm: string; situacao: Situacao; itens: ItemRecomendacao[] }[];
+    })[];
+  }[];
+}
+
+/** Carrega um GET; caminho null não carrega nada. */
+export function useCarga<T>(caminho: string | null) {
+  const [estado, setEstado] = useState<{ dados: T | null; erro: string }>({ dados: null, erro: '' });
+  const [versao, setVersao] = useState(0);
+
+  useEffect(() => {
+    if (!caminho) return;
+    let vivo = true;
+    setEstado({ dados: null, erro: '' });
+    chamarApi<T>('GET', caminho).then(
+      (dados) => vivo && setEstado({ dados, erro: '' }),
+      (falha: unknown) => vivo && setEstado({ dados: null, erro: descreverErro(falha) }),
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [caminho, versao]);
+
+  return { ...estado, recarregar: () => setVersao((v) => v + 1) };
+}
+
+/** "AAAA-MM-DD" para "DD/MM/AAAA" sem passar por Date, que deslocaria o fuso. */
+export function formatarData(iso: string): string {
+  const [ano, mes, dia] = iso.slice(0, 10).split('-');
+  return `${dia}/${mes}/${ano}`;
+}
+
+export function formatarInstante(iso: string): string {
+  return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+export function formatarNumero(valor: number): string {
+  return valor.toLocaleString('pt-BR', { maximumFractionDigits: 4 });
+}
+
+export function hojeIso(): string {
+  const agora = new Date();
+  agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset());
+  return agora.toISOString().slice(0, 10);
+}
+
+export const SITUACOES: Record<Situacao, string> = { emitida: 'Emitida', notificada: 'Produtor notificado' };
