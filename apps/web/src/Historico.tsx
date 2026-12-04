@@ -10,8 +10,10 @@ export function Historico({ lavouraId, podeEmitir }: { lavouraId: string | undef
   const safras = useCarga<Safra[]>('/safras');
   const [safraId, setSafraId] = useState('');
   const [emitindo, setEmitindo] = useState<string | null>(null);
+  // Com uma única lavoura, ela já vem escolhida.
+  const atual = lavouraId ?? (lavouras.dados?.length === 1 ? lavouras.dados[0]?.id : undefined);
   const historico = useCarga<Dados>(
-    lavouraId ? `/lavouras/${encodeURIComponent(lavouraId)}/historico${safraId ? `?safraId=${encodeURIComponent(safraId)}` : ''}` : null,
+    atual ? `/lavouras/${encodeURIComponent(atual)}/historico${safraId ? `?safraId=${encodeURIComponent(safraId)}` : ''}` : null,
   );
 
   const falha = lavouras.erro || safras.erro;
@@ -22,11 +24,13 @@ export function Historico({ lavouraId, podeEmitir }: { lavouraId: string | undef
 
   return (
     <section aria-labelledby="titulo-historico">
-      <h1 id="titulo-historico">Histórico</h1>
+      <div className="cabecalho">
+        <h1 id="titulo-historico">Histórico</h1>
+      </div>
       <div className="filtros">
         <label>
           Lavoura
-          <select value={lavouraId ?? ''} onChange={(e) => irPara(e.target.value ? `historico/${e.target.value}` : 'historico')}>
+          <select value={atual ?? ''} onChange={(e) => irPara(e.target.value ? `historico/${e.target.value}` : 'historico')}>
             <option value="">Selecione…</option>
             {lavouras.dados.map((l) => (
               <option key={l.id} value={l.id}>
@@ -48,15 +52,15 @@ export function Historico({ lavouraId, podeEmitir }: { lavouraId: string | undef
         </label>
       </div>
 
-      {!lavouraId && (
+      {!atual && (
         <Vazio
           icone="historico"
           titulo="Escolha uma lavoura"
           texto="O histórico mostra as visitas e recomendações de cada safra."
         />
       )}
-      {lavouraId && historico.erro && <Erro texto={historico.erro} aoTentar={historico.recarregar} />}
-      {lavouraId && !historico.dados && !historico.erro && <Esqueleto rotulo="Carregando histórico…" />}
+      {atual && historico.erro && <Erro texto={historico.erro} aoTentar={historico.recarregar} />}
+      {atual && !historico.dados && !historico.erro && <Esqueleto rotulo="Carregando histórico…" />}
 
       {historico.dados && (
         <>
@@ -82,7 +86,7 @@ export function Historico({ lavouraId, podeEmitir }: { lavouraId: string | undef
             .filter((s) => s.visitas.length > 0)
             .map((safra) => (
               <section key={safra.id} className="safra" aria-labelledby={`safra-${safra.id}`}>
-                <h2 id={`safra-${safra.id}`}>Safra {safra.nome}</h2>
+                <h2 id={`safra-${safra.id}`}>{safra.nome}</h2>
                 <ol className="linha-do-tempo">
                   {safra.visitas.map((v) => (
                     <li key={v.id}>

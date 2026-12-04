@@ -13,7 +13,7 @@ import {
   type Unidade,
   type Visita,
 } from './api';
-import { Erro, Esqueleto, Vazio } from './Estados';
+import { Erro, Esqueleto, useValidacao, Vazio } from './Estados';
 import { irPara } from './navegacao';
 
 export function RegistrarVisita() {
@@ -25,6 +25,7 @@ export function RegistrarVisita() {
   const [concluida, setConcluida] = useState(false);
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const { validar, campo, mensagem, limpar } = useValidacao();
 
   const falha = produtores.erro || lavouras.erro || safras.erro;
   if (falha) return <Erro texto={falha} />;
@@ -36,6 +37,7 @@ export function RegistrarVisita() {
 
   async function registrar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (!validar(evento.currentTarget)) return;
     const dados = new FormData(evento.currentTarget);
     setErro('');
     setEnviando(true);
@@ -93,10 +95,10 @@ export function RegistrarVisita() {
           }
         />
       ) : !visita ? (
-        <form key={rodada} className="painel formulario" onSubmit={registrar}>
+        <form key={rodada} className="painel formulario" noValidate onSubmit={registrar} onInput={limpar}>
           <label className="largo">
             Lavoura
-            <select name="lavouraId" required defaultValue="">
+            <select name="lavouraId" required defaultValue="" {...campo('visita-lavoura', 'Escolha a lavoura visitada.')}>
               <option value="">Selecione…</option>
               {produtores.dados.map((p) => {
                 const doProdutor = lavouras.dados?.filter((l) => l.produtorId === p.id) ?? [];
@@ -113,20 +115,30 @@ export function RegistrarVisita() {
                 );
               })}
             </select>
+            {mensagem('visita-lavoura')}
           </label>
           <label>
             Safra
-            <select name="safraId" required defaultValue={safraAtual?.id}>
+            <select name="safraId" required defaultValue={safraAtual?.id} {...campo('visita-safra', 'Escolha a safra.')}>
               {safras.dados.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.nome}
                 </option>
               ))}
             </select>
+            {mensagem('visita-safra')}
           </label>
           <label>
             Data da visita
-            <input name="data" type="date" required defaultValue={hoje} max={hoje} />
+            <input
+              name="data"
+              type="date"
+              required
+              defaultValue={hoje}
+              max={hoje}
+              {...campo('visita-data', 'Informe a data da visita, no máximo hoje.')}
+            />
+            {mensagem('visita-data')}
           </label>
           <label className="largo">
             Diagnóstico
@@ -135,7 +147,9 @@ export function RegistrarVisita() {
               required
               rows={5}
               placeholder="O que foi observado no talhão: pragas, doenças, estádio da cultura, condições do solo."
+              {...campo('visita-diagnostico', 'Descreva o que foi observado no talhão.')}
             />
+            {mensagem('visita-diagnostico')}
           </label>
           {erro && <Erro texto={erro} />}
           <div className="acoes fim largo">
@@ -172,6 +186,7 @@ export function FormRecomendacao({ visitaId, aoEmitir }: { visitaId: string; aoE
   const [focar, setFocar] = useState(0);
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const { validar, campo, mensagem, limpar } = useValidacao();
 
   function alterar(chave: number, campo: keyof Omit<Linha, 'chave'>, valor: string) {
     setLinhas((atuais) => atuais.map((l) => (l.chave === chave ? { ...l, [campo]: valor } : l)));
@@ -185,6 +200,7 @@ export function FormRecomendacao({ visitaId, aoEmitir }: { visitaId: string; aoE
 
   async function emitir(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (!validar(evento.currentTarget)) return;
     setErro('');
     setEnviando(true);
     try {
@@ -206,9 +222,11 @@ export function FormRecomendacao({ visitaId, aoEmitir }: { visitaId: string; aoE
   const texto = { required: true, pattern: '.*\\S.*' };
 
   return (
-    <form className="recomendacao" onSubmit={emitir} aria-labelledby={`titulo-rec-${visitaId}`}>
+    <form className="recomendacao" noValidate onSubmit={emitir} onInput={limpar} aria-labelledby={`titulo-rec-${visitaId}`}>
       <h2 id={`titulo-rec-${visitaId}`}>Itens da recomendação</h2>
-      {linhas.map((linha, indice) => (
+      {linhas.map((linha, indice) => {
+        const id = (nome: string) => `item-${visitaId}-${linha.chave}-${nome}`;
+        return (
         <fieldset key={linha.chave} className="item">
           <legend>Item {indice + 1}</legend>
           <label className="produto">
@@ -218,7 +236,9 @@ export function FormRecomendacao({ visitaId, aoEmitir }: { visitaId: string; aoE
               autoFocus={linha.chave === focar}
               value={linha.produto}
               onChange={(e) => alterar(linha.chave, 'produto', e.target.value)}
+              {...campo(id('produto'), 'Informe o produto.')}
             />
+            {mensagem(id('produto'))}
           </label>
           <label className="principio">
             Princípio ativo
@@ -226,7 +246,9 @@ export function FormRecomendacao({ visitaId, aoEmitir }: { visitaId: string; aoE
               {...texto}
               value={linha.principioAtivo}
               onChange={(e) => alterar(linha.chave, 'principioAtivo', e.target.value)}
+              {...campo(id('principio'), 'Informe o princípio ativo.')}
             />
+            {mensagem(id('principio'))}
           </label>
           <label className="dose">
             Dose
@@ -235,10 +257,11 @@ export function FormRecomendacao({ visitaId, aoEmitir }: { visitaId: string; aoE
               inputMode="decimal"
               // Aceita vírgula ou ponto; o valor precisa ser maior que zero.
               pattern="0*[1-9][0-9]*([.,][0-9]+)?|0*[.,][0-9]*[1-9][0-9]*"
-              title="Número maior que zero, como 1,5"
               value={linha.dose}
               onChange={(e) => alterar(linha.chave, 'dose', e.target.value)}
+              {...campo(id('dose'), 'Informe uma dose maior que zero, como 1,5.')}
             />
+            {mensagem(id('dose'))}
           </label>
           <label className="unidade">
             Unidade
@@ -254,7 +277,9 @@ export function FormRecomendacao({ visitaId, aoEmitir }: { visitaId: string; aoE
               placeholder="Ex.: pré-emergência, V4, florescimento"
               value={linha.momento}
               onChange={(e) => alterar(linha.chave, 'momento', e.target.value)}
+              {...campo(id('momento'), 'Informe o momento de aplicação.')}
             />
+            {mensagem(id('momento'))}
           </label>
           {linhas.length > 1 && (
             <button
@@ -267,7 +292,8 @@ export function FormRecomendacao({ visitaId, aoEmitir }: { visitaId: string; aoE
             </button>
           )}
         </fieldset>
-      ))}
+        );
+      })}
       <button type="button" className="secundario" onClick={adicionar}>
         Adicionar item
       </button>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { chamarApi, descreverErro } from './api';
-import { Erro, Esqueleto, Vazio } from './Estados';
+import { Erro, Esqueleto, useValidacao, Vazio } from './Estados';
 import { Icone, type NomeIcone } from './Icones';
 import { useLargo } from './navegacao';
 
@@ -34,6 +34,15 @@ interface Propriedades<T> {
   extras?: (item: T) => ReactNode;
 }
 
+/** O que fazer para corrigir o campo. */
+function descreverFalha<T>(campo: Campo<T>): string {
+  if (campo.tipo === 'select') return `Escolha uma opção em ${campo.rotulo}.`;
+  if (campo.tipo === 'email') return 'Informe um e-mail válido, como nome@exemplo.com.br.';
+  if (campo.tipo === 'number') return `Informe um número maior que zero em ${campo.rotulo}.`;
+  if (campo.tipo === 'date') return `Informe a data em ${campo.rotulo}.`;
+  return `Preencha o campo ${campo.rotulo}.`;
+}
+
 export function Cadastro<T extends { id: string; nome: string }>(props: Propriedades<T>) {
   const { titulo, singular, icone, feminino = false, dicaVazio, caminho, campos, colunas, editavel = true, extras } = props;
   const largo = useLargo();
@@ -42,6 +51,7 @@ export function Cadastro<T extends { id: string; nome: string }>(props: Propried
   // "onde" é o id do item, "lista" ou "form": a mensagem aparece junto de quem falhou.
   const [erro, setErro] = useState<{ onde: string; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const { validar, campo: atributos, mensagem, limpar } = useValidacao();
 
   const carregar = useCallback(async () => {
     try {
@@ -76,6 +86,7 @@ export function Cadastro<T extends { id: string; nome: string }>(props: Propried
 
   function salvar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (!validar(evento.currentTarget)) return;
     const dados = new FormData(evento.currentTarget);
     const corpo = Object.fromEntries(
       campos.map((campo) => {
@@ -140,7 +151,9 @@ export function Cadastro<T extends { id: string; nome: string }>(props: Propried
         <form
           key={edicao.versao}
           className="painel formulario"
+          noValidate
           onSubmit={salvar}
+          onInput={limpar}
           aria-label={`${edicao.item ? 'Editar' : 'Cadastrar'} ${singular}`}
         >
           <h2>{edicao.item ? `Editar ${edicao.item.nome}` : `Cadastrar ${singular}`}</h2>
@@ -150,6 +163,7 @@ export function Cadastro<T extends { id: string; nome: string }>(props: Propried
               required: !campo.opcional,
               autoFocus: indice === 0,
               defaultValue: String(edicao.item?.[campo.nome] ?? ''),
+              ...atributos(`campo-${campo.nome}`, descreverFalha(campo)),
             };
             return (
               <label key={campo.nome}>
@@ -173,6 +187,7 @@ export function Cadastro<T extends { id: string; nome: string }>(props: Propried
                     {...(campo.tipo === 'text' || campo.tipo === 'tel' ? { pattern: '.*\\S.*' } : {})}
                   />
                 )}
+                {mensagem(`campo-${campo.nome}`)}
               </label>
             );
           })}

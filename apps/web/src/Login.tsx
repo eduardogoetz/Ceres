@@ -1,14 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { chamarApi, descreverErro, type Sessao } from './api';
-import { Erro } from './Estados';
+import { Erro, useValidacao } from './Estados';
 import { CurvasDeNivel, Marca } from './Icones';
 
 export function Login({ aviso, aoEntrar }: { aviso: string; aoEntrar: (sessao: Sessao) => void }) {
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const { validar, campo, mensagem, limpar } = useValidacao();
 
   async function entrar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (!validar(evento.currentTarget)) return;
     const dados = Object.fromEntries(new FormData(evento.currentTarget));
     setErro('');
     setEnviando(true);
@@ -32,7 +34,7 @@ export function Login({ aviso, aoEntrar }: { aviso: string; aoEntrar: (sessao: S
             {aviso}
           </p>
         )}
-        <form onSubmit={entrar}>
+        <form noValidate onSubmit={entrar} onInput={limpar}>
           <label>
             Revenda
             <input
@@ -41,17 +43,32 @@ export function Login({ aviso, aoEntrar }: { aviso: string; aoEntrar: (sessao: S
               autoComplete="organization"
               autoCapitalize="none"
               spellCheck={false}
-              aria-describedby="dica-revenda"
+              {...campo('login-revenda', 'Informe a revenda, como agro-norte.', 'dica-revenda')}
             />
             <small id="dica-revenda">O identificador que a revenda informou, como agro-norte.</small>
+            {mensagem('login-revenda')}
           </label>
           <label>
             E-mail
-            <input name="email" type="email" required autoComplete="username" />
+            <input
+              name="email"
+              type="email"
+              required
+              autoComplete="username"
+              {...campo('login-email', 'Informe seu e-mail, como nome@revenda.com.br.')}
+            />
+            {mensagem('login-email')}
           </label>
           <label>
             Senha
-            <input name="senha" type="password" required autoComplete="current-password" />
+            <input
+              name="senha"
+              type="password"
+              required
+              autoComplete="current-password"
+              {...campo('login-senha', 'Informe sua senha.')}
+            />
+            {mensagem('login-senha')}
           </label>
           {erro && <Erro texto={erro} />}
           <button className="largo" disabled={enviando}>

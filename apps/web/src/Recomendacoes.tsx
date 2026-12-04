@@ -6,27 +6,44 @@ import {
   SITUACOES,
   useCarga,
   type Comprovante,
+  type Notificacao,
   type Papel,
   type RecomendacaoResumo,
   type Situacao,
 } from './api';
-import { Erro, Esqueleto, Vazio } from './Estados';
+import { Erro, Esqueleto, useValidacao, Vazio } from './Estados';
 import { Icone, Marca } from './Icones';
 import { irPara, useLargo } from './navegacao';
 
-export function Selo({ situacao }: { situacao: Situacao }) {
-  return <span className={`selo ${situacao}`}>{SITUACOES[situacao]}</span>;
+const CANAIS: Record<string, string> = { 'whatsapp-simulado': 'WhatsApp (simulado)', whatsapp: 'WhatsApp', sms: 'SMS', email: 'e-mail' };
+
+/** Situação e, quando a API manda (Fase 3), por onde e quando o produtor foi notificado. */
+export function Selo({ situacao, notificacao }: { situacao: Situacao; notificacao?: Notificacao | null | undefined }) {
+  return (
+    <span className="situacao">
+      <span className={`selo ${situacao}`}>{SITUACOES[situacao]}</span>
+      {notificacao && (
+        <span className="notificacao">
+          por {CANAIS[notificacao.canal] ?? 'mensagem'} em{' '}
+          <time dateTime={notificacao.enviadaEm}>{formatarInstante(notificacao.enviadaEm)}</time>
+        </span>
+      )}
+    </span>
+  );
 }
 
 function ConsultaProtocolo() {
+  const { validar, campo, mensagem, limpar } = useValidacao();
+
   function consultar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (!validar(evento.currentTarget)) return;
     const protocolo = String(new FormData(evento.currentTarget).get('protocolo') ?? '').trim().toUpperCase();
     irPara(`recomendacoes/${encodeURIComponent(protocolo)}`);
   }
 
   return (
-    <form className="consulta" role="search" onSubmit={consultar}>
+    <form className="consulta" role="search" noValidate onSubmit={consultar} onInput={limpar}>
       <label>
         Consultar por protocolo
         <input
@@ -36,10 +53,11 @@ function ConsultaProtocolo() {
           spellCheck={false}
           placeholder="CER-2026-XXXXXXXX"
           pattern="[Cc][Ee][Rr]-[0-9]{4}-[A-Za-z0-9]{8}"
-          title="Formato CER-AAAA-XXXXXXXX"
+          {...campo('consulta-protocolo', 'Informe o protocolo no formato CER-AAAA-XXXXXXXX.')}
         />
       </label>
-      <button>Consultar</button>
+      <button className="secundario">Consultar</button>
+      {mensagem('consulta-protocolo')}
     </form>
   );
 }
@@ -53,7 +71,8 @@ export function Recomendacoes({ papel }: { papel: Papel }) {
     <section aria-labelledby="titulo-recs">
       <div className="cabecalho">
         <h1 id="titulo-recs">{titulo}</h1>
-        {papel === 'agronomo' && (
+        {/* No celular a barra inferior já leva à nova visita. */}
+        {papel === 'agronomo' && largo && (
           <a className="botao" href="#/visita">
             Nova visita
           </a>
@@ -107,7 +126,7 @@ export function Recomendacoes({ papel }: { papel: Papel }) {
                 <td>{r.lavouraNome}</td>
                 <td>{r.safraNome}</td>
                 <td>
-                  <Selo situacao={r.situacao} />
+                  <Selo situacao={r.situacao} notificacao={r.notificacao} />
                 </td>
               </tr>
             ))}
@@ -128,7 +147,7 @@ export function Recomendacoes({ papel }: { papel: Papel }) {
                 </span>
                 <span className="rodape-cartao">
                   <time dateTime={r.emitidaEm}>{formatarInstante(r.emitidaEm)}</time>
-                  <Selo situacao={r.situacao} />
+                  <Selo situacao={r.situacao} notificacao={r.notificacao} />
                 </span>
               </a>
             </li>
@@ -140,14 +159,26 @@ export function Recomendacoes({ papel }: { papel: Papel }) {
 }
 
 export function ComprovanteTela({ protocolo }: { protocolo: string }) {
-  const { dados: c, erro } = useCarga<Comprovante>(`/recomendacoes/${encodeURIComponent(protocolo)}`);
+  const { dados: c, erro, recarregar } = useCarga<Comprovante>(`/recomendacoes/${encodeURIComponent(protocolo)}`);
   const titulo = useRef<HTMLHeadingElement>(null);
 
+  const carregado = Boolean(c);
   useEffect(() => {
-    if (c) titulo.current?.focus();
-  }, [c]);
+    if (carregado) titulo.current?.focus();
+  }, [carregado]);
 
-  if (erro)
+  // A notificação é assíncrona: enquanto "emitida", consulta de novo a cada 3 s, no máximo 10 vezes.
+  const tentativas = useRef(0);
+  useEffect(() => {
+    if (c?.situacao !== 'emitida' || tentativas.current >= 10) return;
+    const espera = setTimeout(() => {
+      tentativas.current += 1;
+      recarregar();
+    }, 3000);
+    return () => clearTimeout(espera);
+  }, [c, recarregar]);
+
+  if (erro && !c)
     return (
       <section className="fluxo">
         <h1>Protocolo {protocolo}</h1>
@@ -185,7 +216,10 @@ export function ComprovanteTela({ protocolo }: { protocolo: string }) {
           </p>
           <p className="emissao">
             Emitida em <time dateTime={c.emitidaEm}>{formatarInstante(c.emitidaEm)}</time>
-            <Selo situacao={c.situacao} />
+            <Selo situacao={c.situacao} notificacao={c.notificacao} />
+            <span className="notificacao nao-imprimir" aria-live="polite">
+              {c.situacao === 'emitida' && 'Notificando o produtor…'}
+            </span>
           </p>
         </header>
 
@@ -223,7 +257,9 @@ export function ComprovanteTela({ protocolo }: { protocolo: string }) {
                 <th scope="col" className="numero">
                   Dose
                 </th>
-                <th scope="col">Unidade</th>
+                <th scope="col" className="unidade">
+                  Unidade
+                </th>
                 <th scope="col">Momento de aplicação</th>
               </tr>
             </thead>
@@ -237,7 +273,9 @@ export function ComprovanteTela({ protocolo }: { protocolo: string }) {
                   <td data-rotulo="Dose" className="numero">
                     {formatarNumero(item.dose)}
                   </td>
-                  <td data-rotulo="Unidade">{item.unidade}</td>
+                  <td data-rotulo="Unidade" className="unidade">
+                    {item.unidade}
+                  </td>
                   <td data-rotulo="Momento">{item.momento}</td>
                 </tr>
               ))}

@@ -190,9 +190,7 @@ export function App() {
         <Marca compacta />
         <p className="revenda">
           <span>{sessao.revenda.nome}</span>
-          <span>
-            {sessao.usuario.nome}, {PAPEIS[papel].toLowerCase()}
-          </span>
+          <span>{sessao.usuario.nome}</span>
         </p>
         {botaoTema}
         {botaoSair}

@@ -100,10 +100,18 @@ export interface ItemRecomendacao {
   momento: string;
 }
 
+/** Fase 3: preenchida quando o produtor é notificado; pode vir ausente de API anterior. */
+export interface Notificacao {
+  canal: string;
+  enviadaEm: string;
+}
+
 export interface RecomendacaoResumo {
   protocolo: string;
   emitidaEm: string;
   situacao: Situacao;
+  /** Fora do contrato da lista; mostrada se a API passar a mandar. */
+  notificacao?: Notificacao | null;
   lavouraNome: string;
   produtorNome: string;
   safraNome: string;
@@ -122,6 +130,7 @@ export interface Comprovante {
   visita: { data: string; diagnostico: string };
   itens: ItemRecomendacao[];
   notaLgpd: string;
+  notificacao?: Notificacao | null;
 }
 
 export interface Historico {
@@ -137,16 +146,17 @@ export interface Historico {
 
 /** Carrega um GET; caminho null não carrega nada. */
 export function useCarga<T>(caminho: string | null) {
-  const [estado, setEstado] = useState<{ dados: T | null; erro: string }>({ dados: null, erro: '' });
+  const [estado, setEstado] = useState<{ caminho: string | null; dados: T | null; erro: string }>({ caminho, dados: null, erro: '' });
   const [versao, setVersao] = useState(0);
 
   useEffect(() => {
     if (!caminho) return;
     let vivo = true;
-    setEstado({ dados: null, erro: '' });
+    // Recarregar o mesmo caminho mantém os dados na tela; só trocar de caminho volta ao esqueleto.
+    setEstado((e) => ({ caminho, dados: e.caminho === caminho ? e.dados : null, erro: '' }));
     chamarApi<T>('GET', caminho).then(
-      (dados) => vivo && setEstado({ dados, erro: '' }),
-      (falha: unknown) => vivo && setEstado({ dados: null, erro: descreverErro(falha) }),
+      (dados) => vivo && setEstado({ caminho, dados, erro: '' }),
+      (falha: unknown) => vivo && setEstado((e) => ({ ...e, erro: descreverErro(falha) })),
     );
     return () => {
       vivo = false;

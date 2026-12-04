@@ -226,8 +226,21 @@ textarea::placeholder {
 
 input:user-invalid,
 select:user-invalid,
-textarea:user-invalid {
+textarea:user-invalid,
+[aria-invalid='true'] {
   border-color: var(--perigo);
+}
+
+.campo-erro,
+.casca.larga .campo-erro {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--perigo);
+}
+
+.consulta .campo-erro {
+  flex-basis: 100%;
+  margin-top: -0.25rem;
 }
 
 option,
@@ -554,6 +567,7 @@ button.largo {
 }
 
 .topo .revenda span:first-child {
+  font-size: 0.9375rem;
   font-weight: 600;
   color: var(--texto);
 }
@@ -615,38 +629,47 @@ button.largo {
   border-radius: 999px;
 }
 
+/* Alvo de toque de 44px; o trilho (36px) e a pílula ativa são desenhados por pseudo-elementos. */
 .segmentos {
+  position: relative;
   display: flex;
-  padding: 2px;
-  margin-bottom: 1.25rem;
+  padding: 0 2px;
+  margin-bottom: 1rem;
+}
+
+.segmentos::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0;
   background: var(--superficie-2);
   border-radius: 999px;
 }
 
 .segmentos a {
   position: relative;
+  z-index: 0;
   flex: 1;
   display: grid;
   place-items: center;
-  height: 2.25rem;
+  min-height: 2.75rem;
   border-radius: 999px;
   color: var(--texto);
   font-size: 0.9375rem;
   font-weight: 500;
   text-decoration: none;
-  transition: background-color var(--transicao);
-}
-
-/* Alvo de toque de 44px sem engordar o trilho. */
-.segmentos a::after {
-  content: '';
-  position: absolute;
-  inset: -4px 0;
 }
 
 .segmentos a[aria-current] {
-  background: var(--superficie);
   font-weight: 600;
+}
+
+.segmentos a[aria-current]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 6px 0;
+  background: var(--superficie);
+  border-radius: 999px;
   box-shadow: var(--sombra-cartao);
 }
 
@@ -800,6 +823,11 @@ button.largo {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* Na nova visita, passos e cartões têm a mesma largura (48rem) nas duas etapas. */
+.casca.larga .fluxo .formulario {
+  max-width: none;
+}
+
 .casca.larga .formulario h2,
 .casca.larga .formulario .largo,
 .casca.larga .formulario .erro,
@@ -939,6 +967,18 @@ button.largo {
   color: var(--acento);
 }
 
+.situacao {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.notificacao {
+  font-size: 0.8125rem;
+  color: var(--texto-2);
+}
+
 /* Tabelas (PC) */
 
 .tabela {
@@ -999,6 +1039,16 @@ button.largo {
   min-height: 2.25rem;
   padding: 0 0.75rem;
   font-size: 0.8125rem;
+}
+
+/* Excluir sem fundo na linha, como o fantasma; a confirmação segue em vermelho. */
+.tabela .acoes button.perigo {
+  background: transparent;
+}
+
+.tabela .acoes button.perigo:hover:not(:disabled) {
+  background: var(--perigo-suave);
+  filter: none;
 }
 
 /* Consulta e filtros */
@@ -1134,17 +1184,23 @@ button.largo {
   justify-self: start;
 }
 
+/* PC em 2 linhas: Produto e Princípio ativo meio a meio; Dose 6rem, Unidade 6rem e Momento.
+   A última trilha tem metade da largura menos meio gap, para a divisão da linha 1 cair no meio. */
 .casca.larga .item {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 2fr) auto;
-  align-items: end;
+  grid-template-columns: 6rem 6rem minmax(0, 1fr) calc(50% - 0.4375rem);
+  align-items: start;
 }
 
-.casca.larga .item > * {
-  grid-column: auto;
+.casca.larga .item .produto {
+  grid-column: 1 / 4;
 }
 
-.casca.larga .item legend {
-  grid-column: 1 / -1;
+.casca.larga .item .principio {
+  grid-column: 4;
+}
+
+.casca.larga .item .momento {
+  grid-column: 3 / 5;
 }
 
 .emitir {
@@ -1322,6 +1378,13 @@ button.largo {
   font-weight: 600;
 }
 
+/* Celular: Produtor e Lavoura na largura toda; Safra e Data seguem lado a lado. */
+@media (max-width: 30rem) {
+  .quadro > :nth-child(-n + 2) {
+    grid-column: 1 / -1;
+  }
+}
+
 .quadro small {
   display: block;
   font-size: 0.8125rem;
@@ -1337,6 +1400,17 @@ button.largo {
   width: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+}
+
+.itens .numero,
+.itens .unidade {
+  white-space: nowrap;
+}
+
+.itens tbody th,
+.itens thead th:first-child {
+  min-width: 8rem;
 }
 
 .itens th,
