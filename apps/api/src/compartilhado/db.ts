@@ -15,6 +15,10 @@ export async function executarNoTenant<T>(
 ): Promise<T> {
   const client = await pool.connect();
   let descartar = false;
+  // Conexão que cai entre queries emite 'error' no cliente; sem listener, derrubaria o processo.
+  // A próxima query falha e o erro segue pelo catch.
+  const aoCair = () => (descartar = true);
+  client.on('error', aoCair);
   try {
     await client.query('BEGIN');
     await client.query("SELECT set_config('app.current_tenant', $1, true)", [tenantId]);
@@ -26,11 +30,12 @@ export async function executarNoTenant<T>(
     await client.query('ROLLBACK').catch(() => (descartar = true));
     throw erro;
   } finally {
+    client.off('error', aoCair);
     client.release(descartar);
   }
 }
 
-// A API recusa subir com um papel que ignoraria ou poderia desligar a RLS, por si ou por papel
+// API e worker recusam subir com um papel que ignoraria ou poderia desligar a RLS, por si ou por papel
 // de que seja membro (pg_has_role MEMBER inclui herança e SET ROLE).
 export async function garantirPapelSemBypass(pool: pg.Pool): Promise<void> {
   const { rows } = await pool.query<{ ignora_rls: boolean; dono: boolean }>(`
@@ -41,6 +46,6 @@ export async function garantirPapelSemBypass(pool: pg.Pool): Promise<void> {
         AND pg_has_role(current_user, t.tableowner, 'MEMBER')) AS dono`);
   const papel = rows[0];
   if (!papel || papel.ignora_rls || papel.dono) {
-    throw new Error('O papel do banco da API não pode ser superusuário, ter BYPASSRLS nem ser dono de tabelas');
+    throw new Error('O papel do banco não pode ser superusuário, ter BYPASSRLS nem ser dono de tabelas');
   }
 }

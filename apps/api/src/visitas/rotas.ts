@@ -16,7 +16,9 @@ import {
   type DadosComprovante,
   type LinhaRecomendacaoHistorico,
   type LinhaVisitaHistorico,
+  type Notificacao,
 } from './regras.js';
+import { EVENTO_EMITIDA } from './notificacao.js';
 
 // Nenhuma query filtra por tenant: executarNoTenant define o tenant e a RLS isola as linhas.
 const VISITA = `v.id, v.lavoura_id AS "lavouraId", v.safra_id AS "safraId", v.data::text AS data, v.diagnostico,
@@ -123,6 +125,11 @@ export async function registrarRotasVisitas(app: FastifyInstance, pool: pg.Pool)
           [criada[0]!.id, ordem, item.produto, item.principioAtivo, item.dose, item.unidade, item.momento],
         );
       }
+      // Outbox na mesma transação: sem recomendação não há evento, e sem evento não há recomendação.
+      await client.query(`INSERT INTO evento_outbox (tipo, payload) VALUES ($1, $2)`, [
+        EVENTO_EMITIDA,
+        { recomendacaoId: criada[0]!.id },
+      ]);
       // A emissão devolve o comprovante: também é leitura e entra na trilha.
       await registrarAcesso(client, requisicao.user.sub, `recomendacao:${protocolo}`);
       return lerComprovante({ conteudo, hash, situacao: criada[0]!.situacao });
@@ -145,8 +152,12 @@ export async function registrarRotasVisitas(app: FastifyInstance, pool: pg.Pool)
     const { protocolo } = requisicao.params;
     if (!FORMATO_PROTOCOLO.test(protocolo)) return resposta.code(404).send(naoEncontrado);
     const comprovante = await noTenant(requisicao, async (client) => {
-      const { rows } = await client.query<{ conteudo: string; situacao: string; hash: string }>(
-        `SELECT conteudo, situacao, hash FROM recomendacao r WHERE ${DO_LEITOR} AND r.protocolo = $3`,
+      const { rows } = await client.query<{ conteudo: string; situacao: string; hash: string; notificacao: Notificacao | null }>(
+        `SELECT conteudo, situacao, hash,
+                (SELECT json_build_object('canal', n.canal,
+                  'enviadaEm', to_char(n.enviada_em AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) FROM notificacao n
+                 WHERE n.recomendacao_id = r.id ORDER BY n.enviada_em DESC LIMIT 1) AS notificacao
+         FROM recomendacao r WHERE ${DO_LEITOR} AND r.protocolo = $3`,
         [requisicao.user.papel, requisicao.user.sub, protocolo],
       );
       if (!rows[0]) return null;

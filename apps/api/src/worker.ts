@@ -1,7 +1,11 @@
 import amqp from 'amqplib';
 import { lerVariavel } from './compartilhado/config.js';
+import { criarPool, garantirPapelSemBypass } from './compartilhado/db.js';
+import { notificadorSimulado } from './visitas/notificacao.js';
+import { iniciarWorker } from './worker-app.js';
 
-// Fase 0: o worker só prova a conexão com a fila. O consumo chega na Fase 3.
+const pool = criarPool(lerVariavel('DATABASE_URL'));
+await garantirPapelSemBypass(pool);
 const conexao = await amqp.connect(lerVariavel('RABBITMQ_URL'));
 let encerrando = false;
 
@@ -11,11 +15,16 @@ conexao.on('close', () => {
   if (!encerrando) process.exit(1);
 });
 
+const parar = await iniciarWorker(pool, conexao, notificadorSimulado);
+
 for (const sinal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(sinal, () => {
     encerrando = true;
-    void conexao.close().then(() => process.exit(0));
+    void parar()
+      .then(() => conexao.close())
+      .then(() => pool.end())
+      .then(() => process.exit(0));
   });
 }
 
-console.log('Worker conectado à fila');
+console.log('Worker conectado à fila e ao banco');

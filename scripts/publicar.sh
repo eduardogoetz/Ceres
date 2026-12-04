@@ -12,7 +12,7 @@ tar czf - --exclude=node_modules --exclude=dist --exclude=.git --exclude=.env --
     umask 077
     [ -f .env ] || grep -E "^WEB_(BIND|PORT)=" .env.example > .env
     # Variável ausente no .env ganha valor aleatório; as que já existem não mudam.
-    for var in POSTGRES_PASSWORD RABBITMQ_PASSWORD CERES_APP_PASSWORD JWT_SECRET SENHA_DEMO; do
+    for var in POSTGRES_PASSWORD RABBITMQ_PASSWORD CERES_APP_PASSWORD CERES_WORKER_PASSWORD JWT_SECRET SENHA_DEMO; do
       grep -q "^$var=" .env || echo "$var=$(openssl rand -hex 24)" >> .env
     done
     docker compose up -d --build --wait web worker'

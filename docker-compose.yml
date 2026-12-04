@@ -40,6 +40,7 @@ services:
     environment:
       DATABASE_URL: postgres://ceres_owner:${POSTGRES_PASSWORD}@postgres:5432/ceres
       CERES_APP_PASSWORD: ${CERES_APP_PASSWORD:?defina no .env}
+      CERES_WORKER_PASSWORD: ${CERES_WORKER_PASSWORD:?defina no .env}
       SENHA_DEMO: ${SENHA_DEMO:-}
     depends_on:
       postgres: { condition: service_healthy }
@@ -61,8 +62,11 @@ services:
     <<: *api
     command: [node, apps/api/dist/worker.js]
     environment:
+      # Papel próprio, sem BYPASSRLS: trabalha em cada tenant com o tenant setado.
+      DATABASE_URL: postgres://ceres_worker:${CERES_WORKER_PASSWORD}@postgres:5432/ceres
       RABBITMQ_URL: amqp://ceres:${RABBITMQ_PASSWORD}@rabbitmq:5672
     depends_on:
+      migrate: { condition: service_completed_successfully }
       rabbitmq: { condition: service_healthy }
 
   web:

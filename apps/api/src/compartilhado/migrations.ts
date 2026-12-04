@@ -42,8 +42,8 @@ export async function aplicarMigrations(pool: pg.Pool, diretorio: string): Promi
   }
 }
 
-// O papel ceres_app nasce na migration sem senha; quem migra define a senha vinda do ambiente.
-export async function definirSenhaDoPapelApp(pool: pg.Pool, senha: string): Promise<void> {
-  // ALTER ROLE não aceita parâmetro; escapeLiteral monta o literal com segurança.
-  await pool.query(`ALTER ROLE ceres_app LOGIN PASSWORD ${pg.escapeLiteral(senha)}`);
+// Os papéis ceres_app e ceres_worker nascem na migration sem senha; quem migra define a senha vinda do ambiente.
+export async function definirSenhaDoPapel(pool: pg.Pool, papel: 'ceres_app' | 'ceres_worker', senha: string): Promise<void> {
+  // ALTER ROLE não aceita parâmetro; escapeIdentifier e escapeLiteral montam o comando com segurança.
+  await pool.query(`ALTER ROLE ${pg.escapeIdentifier(papel)} LOGIN PASSWORD ${pg.escapeLiteral(senha)}`);
 }

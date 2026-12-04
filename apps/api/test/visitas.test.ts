@@ -108,7 +108,8 @@ describe('comprovante', () => {
     const { conteudo, hash } = montarComprovante(dados, 'CER-2026-ABCDEFGH', '2026-12-04T12:00:00.000Z');
     const recebido = lerComprovante({ conteudo, hash, situacao: 'emitida' });
     expect(recebido).toMatchObject({ protocolo: 'CER-2026-ABCDEFGH', situacao: 'emitida', hash, notaLgpd: NOTA_LGPD });
-    const { situacao: _s, hash: _h, ...resto } = recebido;
+    expect(recebido.notificacao).toBeNull();
+    const { situacao: _s, hash: _h, notificacao: _n, ...resto } = recebido;
     expect(calcularHash(JSON.stringify(resto))).toBe(hash);
   });
 });

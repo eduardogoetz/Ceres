@@ -5,7 +5,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { criarApp } from '../src/app.js';
 import { criarPool, executarNoTenant } from '../src/compartilhado/db.js';
-import { aplicarMigrations, definirSenhaDoPapelApp } from '../src/compartilhado/migrations.js';
+import { aplicarMigrations, definirSenhaDoPapel } from '../src/compartilhado/migrations.js';
 import { semearDemonstracao } from '../src/identidade/demonstracao.js';
 import { calcularHash } from '../src/visitas/regras.js';
 
@@ -48,7 +48,7 @@ describe('visitas e recomendações com PostgreSQL real', () => {
     banco = await new PostgreSqlContainer('postgres:16-alpine').start();
     dono = criarPool(banco.getConnectionUri());
     await aplicarMigrations(dono, MIGRATIONS);
-    await definirSenhaDoPapelApp(dono, 'senha-app');
+    await definirSenhaDoPapel(dono, 'ceres_app', 'senha-app');
     await semearDemonstracao(dono, SENHA_DEMO);
     await semearDemonstracao(dono, SENHA_DEMO); // idempotente: não duplica produtor, lavoura nem safra
 
@@ -167,7 +167,7 @@ describe('visitas e recomendações com PostgreSQL real', () => {
       notaLgpd: expect.stringContaining('LGPD'),
     });
     expect(comprovante.itens).toHaveLength(2);
-    const { situacao: _s, hash, ...congelado } = comprovante;
+    const { situacao: _s, hash, notificacao: _n, ...congelado } = comprovante;
     expect(calcularHash(JSON.stringify(congelado))).toBe(hash);
 
     // Editar o cadastro depois não muda o comprovante.

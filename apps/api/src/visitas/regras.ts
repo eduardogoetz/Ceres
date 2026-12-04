@@ -105,8 +105,17 @@ export function calcularHash(conteudo: string): string {
   return createHash('sha256').update(conteudo, 'utf8').digest('hex');
 }
 
-export function lerComprovante(linha: { conteudo: string; situacao: string; hash: string }): Record<string, unknown> {
-  return { ...(JSON.parse(linha.conteudo) as Record<string, unknown>), situacao: linha.situacao, hash: linha.hash };
+export type Notificacao = { canal: string; enviadaEm: string };
+
+// situacao, hash e notificacao ficam fora do conteúdo hasheado: notificar não muda o hash.
+export function lerComprovante(linha: {
+  conteudo: string;
+  situacao: string;
+  hash: string;
+  notificacao?: Notificacao | null;
+}): Record<string, unknown> {
+  const congelado = JSON.parse(linha.conteudo) as Record<string, unknown>;
+  return { ...congelado, situacao: linha.situacao, hash: linha.hash, notificacao: linha.notificacao ?? null };
 }
 
 export type LinhaVisitaHistorico = Visita & { safraNome: string };
