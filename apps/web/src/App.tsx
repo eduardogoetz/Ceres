@@ -1,34 +1,73 @@
 import { useEffect, useState } from 'react';
+import { guardarSessao, lerSessao, SESSAO_ENCERRADA, type Sessao } from './api';
+import { Login } from './Login';
+import { Lavouras, Produtores } from './Paineis';
 
-type Estado = { tipo: 'carregando' } | { tipo: 'ok'; instaladoEm: string } | { tipo: 'erro' };
-
-async function consultarSaude(): Promise<Estado> {
-  try {
-    const resposta = await fetch('/api/saude');
-    if (!resposta.ok) return { tipo: 'erro' };
-    const corpo = (await resposta.json()) as { instaladoEm: string };
-    return { tipo: 'ok', instaladoEm: corpo.instaladoEm };
-  } catch {
-    return { tipo: 'erro' };
-  }
-}
+const ABAS = { produtores: 'Produtores', lavouras: 'Lavouras' } as const;
 
 export function App() {
-  const [estado, setEstado] = useState<Estado>({ tipo: 'carregando' });
+  const [sessao, setSessao] = useState<Sessao | null>(lerSessao);
+  const [aviso, setAviso] = useState('');
+  const [aba, setAba] = useState<keyof typeof ABAS>('produtores');
 
   useEffect(() => {
-    void consultarSaude().then(setEstado);
+    function encerrar() {
+      setSessao(null);
+      setAviso('Sua sessão expirou. Entre novamente.');
+    }
+    window.addEventListener(SESSAO_ENCERRADA, encerrar);
+    return () => window.removeEventListener(SESSAO_ENCERRADA, encerrar);
   }, []);
 
+  function entrar(nova: Sessao) {
+    guardarSessao(nova);
+    setAviso('');
+    setAba('produtores');
+    setSessao(nova);
+  }
+
+  function sair() {
+    guardarSessao(null);
+    setSessao(null);
+  }
+
+  if (!sessao) return <Login aviso={aviso} aoEntrar={entrar} />;
+
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', maxWidth: '32rem', margin: '3rem auto', padding: '0 1rem' }}>
-      <h1>Ceres</h1>
-      <p role="status">
-        {estado.tipo === 'carregando' && 'Consultando o sistema…'}
-        {estado.tipo === 'erro' && 'Não foi possível falar com a API ou o banco.'}
-        {estado.tipo === 'ok' &&
-          `Sistema no ar. Banco instalado em ${new Date(estado.instaladoEm).toLocaleString('pt-BR')}.`}
-      </p>
-    </main>
+    <>
+      <header>
+        <div>
+          <h1>Ceres</h1>
+          <p>
+            {sessao.usuario.nome} · {sessao.revenda.nome}
+          </p>
+        </div>
+        <button type="button" className="secundario" onClick={sair}>
+          Sair
+        </button>
+      </header>
+      {sessao.usuario.papel === 'produtor' ? (
+        <main>
+          <p role="status">Suas recomendações chegam na próxima fase.</p>
+        </main>
+      ) : (
+        <>
+          <nav aria-label="Cadastros">
+            {Object.entries(ABAS).map(([chave, rotulo]) => (
+              <button
+                key={chave}
+                type="button"
+                className="secundario"
+                aria-current={aba === chave ? 'page' : undefined}
+                onClick={() => setAba(chave as keyof typeof ABAS)}
+              >
+                {rotulo}
+              </button>
+            ))}
+          </nav>
+          <main>{aba === 'produtores' ? <Produtores /> : <Lavouras />}</main>
+        </>
+      )}
+    </>
   );
 }

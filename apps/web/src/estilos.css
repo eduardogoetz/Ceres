@@ -1,0 +1,20 @@
+:root { font-family: system-ui, sans-serif; color-scheme: light dark; line-height: 1.5; }
+body { max-width: 40rem; margin: 0 auto; padding: 1rem; overflow-wrap: anywhere; }
+.estreito { max-width: 22rem; margin: 2rem auto; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+header h1, header p { margin: 0; }
+nav { display: flex; gap: 0.5rem; margin: 1rem 0; }
+nav [aria-current] { font-weight: bold; border-bottom-width: 4px; }
+form { display: grid; gap: 0.75rem; }
+label { display: grid; gap: 0.25rem; }
+/* 1rem evita o zoom automático no iOS; 2.75rem é alvo de toque confortável */
+input, select, button { font: inherit; font-size: 1rem; min-height: 2.75rem; box-sizing: border-box; }
+input, select { width: 100%; padding: 0 0.5rem; }
+button { padding: 0 1rem; cursor: pointer; background: #1f6b35; color: #fff; border: 1px solid #1f6b35; border-radius: 0.375rem; }
+button.secundario { background: transparent; color: inherit; border-color: currentColor; }
+button.perigo { background: #a4161a; border-color: #a4161a; }
+button:disabled { opacity: 0.6; cursor: default; }
+ul { list-style: none; padding: 0; }
+li { border-top: 1px solid #8886; padding: 0.75rem 0; }
+.acoes { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+[role='alert'] { border-left: 4px solid #d6292e; padding-left: 0.75rem; }
