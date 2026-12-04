@@ -1,0 +1,73 @@
+name: ceres
+
+x-api: &api
+  build: { context: ., target: api }
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ceres_owner
+      POSTGRES_DB: ceres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+    volumes: [dados-postgres:/var/lib/postgresql/data]
+    healthcheck:
+      # -h força TCP: não fica "saudável" durante a inicialização temporária.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, ceres_owner, -d, ceres]
+      interval: 5s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    restart: unless-stopped
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ceres
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?defina no .env}
+    volumes: [dados-rabbitmq:/var/lib/rabbitmq]
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, check_port_connectivity]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  migrate:
+    <<: *api
+    restart: "no"
+    command: [node, apps/api/dist/migrar.js]
+    environment:
+      DATABASE_URL: postgres://ceres_owner:${POSTGRES_PASSWORD}@postgres:5432/ceres
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *api
+    environment:
+      DATABASE_URL: postgres://ceres_owner:${POSTGRES_PASSWORD}@postgres:5432/ceres
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: [CMD, wget, -qO-, "http://127.0.0.1:3000/api/saude"]
+      interval: 10s
+      retries: 10
+
+  worker:
+    <<: *api
+    command: [node, apps/api/dist/worker.js]
+    environment:
+      RABBITMQ_URL: amqp://ceres:${RABBITMQ_PASSWORD}@rabbitmq:5672
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+
+  web:
+    build: { context: ., target: web }
+    restart: unless-stopped
+    ports: ["${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8120}:80"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  dados-postgres:
+  dados-rabbitmq:
