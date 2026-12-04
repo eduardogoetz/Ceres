@@ -23,7 +23,7 @@ describe('saúde com PostgreSQL real', () => {
   });
 
   it('responde 503 antes das migrations', async () => {
-    const resposta = await criarApp(pool).inject('/api/saude');
+    const resposta = await (await criarApp(pool, { segredoJwt: 'teste' })).inject('/api/saude');
     expect(resposta.statusCode).toBe(503);
     expect(resposta.json()).toEqual({ situacao: 'indisponivel' });
   });
@@ -31,7 +31,7 @@ describe('saúde com PostgreSQL real', () => {
   it('aplica as migrations uma única vez e responde 200', async () => {
     expect(await aplicarMigrations(pool, MIGRATIONS)).toContain('0001_instalacao.sql');
     expect(await aplicarMigrations(pool, MIGRATIONS)).toEqual([]);
-    const resposta = await criarApp(pool).inject('/api/saude');
+    const resposta = await (await criarApp(pool, { segredoJwt: 'teste' })).inject('/api/saude');
     expect(resposta.statusCode).toBe(200);
     expect(resposta.json()).toMatchObject({ situacao: 'ok' });
   });

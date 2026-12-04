@@ -1,9 +1,10 @@
 import { criarApp } from './app.js';
 import { lerVariavel } from './compartilhado/config.js';
-import { criarPool } from './compartilhado/db.js';
+import { criarPool, garantirPapelSemBypass } from './compartilhado/db.js';
 
 const pool = criarPool(lerVariavel('DATABASE_URL'));
-const app = criarApp(pool, { logger: true });
+await garantirPapelSemBypass(pool);
+const app = await criarApp(pool, { segredoJwt: lerVariavel('JWT_SECRET'), logger: true });
 app.addHook('onClose', () => pool.end());
 
 for (const sinal of ['SIGINT', 'SIGTERM'] as const) {

@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import type pg from 'pg';
+import pg from 'pg';
 
 const FORMATO = /^\d{4}_[a-z0-9_]+\.sql$/;
 
@@ -40,4 +40,10 @@ export async function aplicarMigrations(pool: pg.Pool, diretorio: string): Promi
     // Descartar a conexão libera a trava mesmo após erro.
     client.release(true);
   }
+}
+
+// O papel ceres_app nasce na migration sem senha; quem migra define a senha vinda do ambiente.
+export async function definirSenhaDoPapelApp(pool: pg.Pool, senha: string): Promise<void> {
+  // ALTER ROLE não aceita parâmetro; escapeLiteral monta o literal com segurança.
+  await pool.query(`ALTER ROLE ceres_app LOGIN PASSWORD ${pg.escapeLiteral(senha)}`);
 }
