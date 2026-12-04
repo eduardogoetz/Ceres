@@ -13,7 +13,15 @@ O Ceres roda isolado em um servidor próprio (`usuario@seu-servidor`):
 scripts/publicar.sh
 ```
 
-Copia o código por SSH, cria o `.env` com senhas aleatórias na primeira vez e sobe a pilha.
+Copia o código por SSH e sobe a pilha. No `.env` do servidor, toda variável de `.env.example` que ainda falta ganha um valor aleatório: `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `CERES_APP_PASSWORD`, `JWT_SECRET` e `SENHA_DEMO`. As variáveis que já existem não mudam. O serviço `migrate` aplica as migrations, define a senha do papel `ceres_app` e cria as revendas de demonstração.
+
+## Entrar com os usuários de demonstração
+
+Revendas `agro-norte` e `campo-sul`, cada uma com `agronomo@<revenda>.test`, `gerente@<revenda>.test` e `produtor@<revenda>.test`. Para ver a senha:
+
+```bash
+ssh usuario@seu-servidor 'grep ^SENHA_DEMO= ~/projects/ceres/.env'
+```
 
 ## Acessar do PC
 

@@ -7,7 +7,7 @@ SaaS multi-tenant de assistência técnica agronômica para revendas de insumos 
 | Fase | Conteúdo | Estado |
 |------|----------|--------|
 | 0 | Monorepo, Docker Compose, caminho tela → API → banco → tela | concluída |
-| 1 | Autenticação, tenants, RLS, CRUD de produtores e lavouras | pendente |
+| 1 | Autenticação, tenants, RLS, CRUD de produtores e lavouras | concluída |
 | 2 | Visita, recomendação, comprovante, histórico | pendente |
 | 3 | Outbox, fila, worker, notificação, idempotência, fair queuing | pendente |
 | 4 | Testes de isolamento, idempotência e e2e, CI, SLO | pendente |
@@ -22,6 +22,8 @@ docker compose up -d --build --wait web worker
 ```
 
 A interface fica em <http://127.0.0.1:8120>.
+
+Com `SENHA_DEMO` preenchida no `.env`, existem as revendas `agro-norte` e `campo-sul`, cada uma com `agronomo@<revenda>.test`, `gerente@<revenda>.test` e `produtor@<revenda>.test`.
 
 ## Como rodar os testes
 
