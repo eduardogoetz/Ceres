@@ -134,8 +134,10 @@ describe('isolamento entre tenants com PostgreSQL real', () => {
     const lavoura = lavouraCriada.json<Lavoura>();
     expect(lavoura.areaHa).toBe(120.5);
 
-    expect((await chamar({ url: '/api/produtores', token: b })).json()).toEqual([]);
-    expect((await chamar({ url: '/api/lavouras', token: b })).json()).toEqual([]);
+    // B só tem os próprios dados de demonstração.
+    const ids = async (url: string) => (await chamar({ url, token: b })).json<{ id: string }[]>().map((linha) => linha.id);
+    expect(await ids('/api/produtores')).not.toContain(produtor.id);
+    expect(await ids('/api/lavouras')).not.toContain(lavoura.id);
     expect((await chamar({ url: `/api/lavouras?produtorId=${produtor.id}`, token: b })).json()).toEqual([]);
 
     const novoProdutor = { nome: 'Invasor', telefone: '0' };

@@ -2,17 +2,24 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { executarNoTenant } from '../compartilhado/db.js';
 import { exigirPapel } from '../identidade/autenticacao.js';
-import { ehUuid, validarLavoura, validarProdutor } from './regras.js';
+import { ehUuid, validarLavoura, validarProdutor, validarSafra } from './regras.js';
 
 // Nenhuma query filtra por tenant: executarNoTenant define o tenant e a RLS isola as linhas.
 const PRODUTOR = 'id, nome, telefone, email';
-const LAVOURA = 'id, produtor_id AS "produtorId", nome, cultura, area_ha::float8 AS "areaHa", municipio';
+export const LAVOURA = 'id, produtor_id AS "produtorId", nome, cultura, area_ha::float8 AS "areaHa", municipio';
+const SAFRA = 'id, nome, inicio::text AS inicio, fim::text AS fim';
 const VIOLA_FK = '23503';
+const VIOLA_UNICO = '23505';
+const VIOLA_RESTRICAO = '23001';
 
 type ComId = { Params: { id: string } };
 
 function violaFk(erro: unknown): boolean {
   return (erro as { code?: unknown })?.code === VIOLA_FK;
+}
+
+function violaUnico(erro: unknown): boolean {
+  return (erro as { code?: unknown })?.code === VIOLA_UNICO;
 }
 
 export async function registrarRotasAgronomicas(app: FastifyInstance, pool: pg.Pool): Promise<void> {
@@ -64,7 +71,7 @@ export async function registrarRotasAgronomicas(app: FastifyInstance, pool: pg.P
         const [apagado] = await consultar(requisicao, 'DELETE FROM produtor WHERE id = $1 RETURNING id', [id]);
         return apagado ? resposta.code(204).send() : resposta.code(404).send(naoEncontrado);
       } catch (erro) {
-        if (violaFk(erro)) return resposta.code(409).send({ erro: 'O produtor tem lavouras; apague-as antes' });
+        if (violaFk(erro)) return resposta.code(409).send({ erro: 'O produtor tem lavouras ou um usuário vinculado' });
         throw erro;
       }
     });
@@ -119,14 +126,43 @@ export async function registrarRotasAgronomicas(app: FastifyInstance, pool: pg.P
         return alterada ?? resposta.code(404).send(naoEncontrado);
       } catch (erro) {
         if (violaFk(erro)) return resposta.code(422).send(produtorInvalido);
+        // Gatilho produtor_fixo_com_visitas (migration 0005).
+        if ((erro as { code?: unknown })?.code === VIOLA_RESTRICAO) {
+          return resposta.code(409).send({ erro: 'A lavoura tem visitas e não pode trocar de produtor' });
+        }
         throw erro;
       }
     });
 
     rotas.delete<ComId>('/api/lavouras/:id', async (requisicao, resposta) => {
       const { id } = requisicao.params;
-      const [apagada] = ehUuid(id) ? await consultar(requisicao, 'DELETE FROM lavoura WHERE id = $1 RETURNING id', [id]) : [];
-      return apagada ? resposta.code(204).send() : resposta.code(404).send(naoEncontrado);
+      if (!ehUuid(id)) return resposta.code(404).send(naoEncontrado);
+      try {
+        const [apagada] = await consultar(requisicao, 'DELETE FROM lavoura WHERE id = $1 RETURNING id', [id]);
+        return apagada ? resposta.code(204).send() : resposta.code(404).send(naoEncontrado);
+      } catch (erro) {
+        if (violaFk(erro)) return resposta.code(409).send({ erro: 'A lavoura tem visitas registradas e não pode ser apagada' });
+        throw erro;
+      }
+    });
+
+    rotas.get('/api/safras', async (requisicao) => consultar(requisicao, `SELECT ${SAFRA} FROM safra ORDER BY inicio DESC, nome`));
+
+    rotas.post('/api/safras', async (requisicao, resposta) => {
+      const dados = validarSafra(requisicao.body);
+      if ('erro' in dados) return resposta.code(400).send(dados);
+      const { nome, inicio, fim } = dados.valor;
+      try {
+        const [criada] = await consultar(
+          requisicao,
+          `INSERT INTO safra (nome, inicio, fim) VALUES ($1, $2, $3) RETURNING ${SAFRA}`,
+          [nome, inicio, fim],
+        );
+        return resposta.code(201).send(criada);
+      } catch (erro) {
+        if (violaUnico(erro)) return resposta.code(409).send({ erro: 'Já existe uma safra com esse nome' });
+        throw erro;
+      }
     });
   });
 }

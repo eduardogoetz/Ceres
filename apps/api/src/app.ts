@@ -2,6 +2,7 @@ import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { registrarRotasAgronomicas } from './agronomico/rotas.js';
 import { registrarAutenticacao } from './identidade/autenticacao.js';
+import { registrarRotasVisitas } from './visitas/rotas.js';
 
 export async function criarApp(
   pool: pg.Pool,
@@ -32,5 +33,6 @@ export async function criarApp(
 
   await registrarAutenticacao(app, pool, opcoes.segredoJwt);
   await registrarRotasAgronomicas(app, pool);
+  await registrarRotasVisitas(app, pool);
   return app;
 }
