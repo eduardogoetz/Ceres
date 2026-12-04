@@ -1,24 +1,15 @@
-# Revisão de design (04/12/2026, segunda rodada)
+# Revisão de design (04/12/2026, Assinatura e anonimização)
 
-Revalidado como agrônomo (agro-norte), no PC (1900x1176) e no celular (390x836), nos temas claro e escuro. Emiti uma recomendação nova, `CER-2026-YKWNAXFA`, que chegou à situação "Produtor notificado".
-
-As 10 correções da primeira rodada passaram:
-- O comprovante não quebra palavras e, no celular, usa uma coluna para produtor e lavoura.
-- Os erros aparecem abaixo do campo e o foco vai ao primeiro inválido.
-- "Consultar" é botão secundário.
-- Os segmentos dos cadastros têm 44px de altura.
-- O cabeçalho do celular mostra a revenda e o nome do usuário.
-- O histórico pré-seleciona a única lavoura e não repete "Safra".
-- Os itens da recomendação ficam em 2 linhas, e passos e cartões usam a mesma largura, 48rem.
-- "Excluir" aparece só como texto vermelho.
-
-No escuro, o comprovante tem contraste de 5.68:1 no selo e de pelo menos 6:1 no resto.
+Validei as telas como gerente (agro-norte), no PC (1900x1176) e no celular (390x836), nos temas claro e escuro. Criei e anonimizei só o produtor descartável "Teste Descartável". O comprovante já mostra "WhatsApp (simulado)".
 
 ## Ainda falha
 
-1. **O comprovante mostra o identificador técnico do canal.** Aparece "por whatsapp-simulado em 04/12/2026, 19:22", na tela e na impressão. Em `apps/web/src/Recomendacoes.tsx:18`, `CANAIS` não tem `whatsapp-simulado`, e o código cai no valor cru. O texto deve vir sempre legível: mapear `whatsapp-simulado` para "WhatsApp (simulado)" e trocar o fallback por "mensagem".
-2. **A situação não se atualiza depois de emitir.** O comprovante abre como "Emitida" e só passa a "Produtor notificado" depois de recarregar a página; a notificação chegou em poucos segundos. Enquanto a situação for "Emitida", recarregar a recomendação a cada 3s por até 30s e trocar o selo sem mover o leiaute. O texto de apoio deve ser "Notificando o produtor…" em `--texto-2`, com `aria-live="polite"`.
+1. **O diálogo de anonimizar abre com o foco no botão destrutivo.** O foco começa em "Anonimizar produtor", então um Enter apaga dados sem volta. Isso vale no PC e no celular. Pôr o foco inicial em "Cancelar" (`autoFocus`). O botão vermelho continua à direita no PC e acima no celular.
+2. **O foco se perde e não há aviso ao fechar o diálogo.** Depois de anonimizar ou cancelar, o foco vai para o `body`, e nada diz que a ação terminou. Ao cancelar, devolver o foco ao botão que abriu o diálogo. Ao concluir, levar o foco à linha do produtor e mostrar "Produtor anonimizado" num `role="status"`.
+3. **"Excluir" ainda usa o `window.confirm` nativo.** Fica em `apps/web/src/Cadastro.tsx:116` e destoa do novo diálogo, além de não seguir o tema. Usar o mesmo `<dialog class="confirmacao">`: título "Excluir {nome}?", botões "Cancelar" e "Excluir", foco inicial em "Cancelar".
+4. **Assinatura oferece meses anteriores à revenda.** O seletor lista 24 meses, até janeiro de 2025, e esses meses mostram "R$ 0,00" com "franquia de 0". Começar a lista no mês de criação da revenda. Um mês sem uso mostra o estado vazio "Sem cobrança em {mês}".
+5. **Textos que exigem conta.** Trocar "0 além da franquia (2 visitas, franquia de 40)" por "2 de 40 visitas incluídas". Trocar "1 com visita no mês" por "1 agrônomo × R$ 199,00". No cartão do produtor anonimizado, trocar "Apagado, Apagado" por "Contato apagado".
 
 ## Não conferido
 
-Tela de login, papéis gerente e produtor, impressão real (só o CSS), erro de rede, zoom de 200% e leitor de tela. As capturas de tela do portal saíram borradas nesta rodada; o leiaute e as cores foram conferidos pelo DOM e por estilos computados.
+Se a "situação" se atualiza sozinha depois de emitir (pendência da rodada anterior), o papel produtor, a impressão real e o leitor de tela. As capturas do portal saíram borradas; conferi pelo DOM e pelos estilos calculados.

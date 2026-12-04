@@ -95,14 +95,14 @@ O agrônomo tem CREA fictício. O usuário `produtor@<slug>.test` é ligado a um
 
 ### Exclusão do titular (LGPD)
 
-`POST /api/produtores/:id/anonimizar` (só `gerente`; 204; repetir é inofensivo). Apaga nome, telefone e e-mail do cadastro, desativa o usuário ligado ao produtor e impede novas notificações a ele. Os comprovantes já emitidos são conservados como foram emitidos (guarda por obrigação legal), o que fica documentado em `docs/lgpd.md`. O objeto produtor ganha `"anonimizado": boolean`; produtor anonimizado não pode ser editado nem receber lavoura ou visita nova (409).
+`POST /api/produtores/:id/anonimizar` (só `gerente`; 204; repetir é inofensivo). Apaga nome, telefone e e-mail do cadastro, desativa o usuário ligado ao produtor e impede novas notificações a ele. Os comprovantes já emitidos são conservados como foram emitidos (guarda por obrigação legal), o que fica documentado em `docs/lgpd.md`. O objeto produtor ganha `"anonimizado": boolean`; produtor anonimizado não pode ser editado nem receber lavoura, visita ou recomendação nova (409). Nome e e-mail do usuário ligado a ele também são apagados.
 
 ### Assinatura (modelo, sem gateway)
 
 `GET /api/assinatura?mes=AAAA-MM` (só `gerente`):
 `{ "mes", "agronomosAtivos", "visitas", "franquiaVisitas", "visitasExcedentes", "valorAgronomosCentavos", "valorExcedenteCentavos", "totalCentavos" }`
 
-Agrônomo ativo: registrou ao menos uma visita no mês (pela data da visita). Por revenda: 19900 centavos por agrônomo ativo, franquia de 40 visitas por agrônomo ativo (somada), 500 centavos por visita excedente.
+Agrônomo ativo: registrou ao menos uma visita no mês (pela data da visita). Para um mês já cobrado não mudar depois, `POST /api/visitas` só aceita `data` do mês corrente ou do anterior, no horário de America/Sao_Paulo (fora disso, 400). Por revenda: 19900 centavos por agrônomo ativo, franquia de 40 visitas por agrônomo ativo (somada), 500 centavos por visita excedente.
 
 ### Qualidade
 

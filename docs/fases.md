@@ -35,3 +35,11 @@ Entregue: outbox transacional, relay e consumidor no worker, idempotência garan
 Verificado no servidor: typecheck, 23 testes de unidade e 28 de integração com PostgreSQL e RabbitMQ reais; uma recomendação emitida pela pilha publicada chegou a `notificada`.
 
 Limites conhecidos: nenhum gateway real; o teste de rodízio depende de tempo.
+
+## Fase 4: qualidade, LGPD, assinatura e SLO (04/12/2026)
+
+Entregue: anonimização do titular, assinatura por agrônomo ativo com excedente de visitas, e2e e teste de carga contra a pilha publicada, workflow de CI, `lgpd.md` e `slo.md`. Revisão final com 8 achados de backend, corrigidos, e 5 de interface, 4 corrigidos e 1 em parte (o seletor de mês ainda lista 24 meses).
+
+Verificado no servidor: typecheck, 29 testes de unidade, 34 de integração, e2e com 8 verificações e carga com 20 usuários por 60 s, sem erros, p95 de 153 ms.
+
+Não verificado: CI (depende do repositório), impressão real, leitor de tela, papel produtor no navegador. O prazo de guarda do receituário citado em `lgpd.md` precisa de confirmação jurídica.

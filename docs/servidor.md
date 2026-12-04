@@ -13,7 +13,7 @@ O Ceres roda isolado em um servidor próprio (`usuario@seu-servidor`):
 scripts/publicar.sh
 ```
 
-Copia o código por SSH e sobe a pilha. No `.env` do servidor, toda variável de `.env.example` que ainda falta ganha um valor aleatório: `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `CERES_APP_PASSWORD`, `JWT_SECRET` e `SENHA_DEMO`. As variáveis que já existem não mudam. O serviço `migrate` aplica as migrations, define a senha do papel `ceres_app` e cria as revendas de demonstração.
+Copia o código por SSH e sobe a pilha. No `.env` do servidor, toda variável de `.env.example` que ainda falta ganha um valor aleatório: `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `CERES_APP_PASSWORD`, `CERES_WORKER_PASSWORD`, `JWT_SECRET` e `SENHA_DEMO`. As variáveis que já existem não mudam. O serviço `migrate` aplica as migrations, define as senhas dos papéis `ceres_app` (API) e `ceres_worker` (worker) e cria as revendas de demonstração.
 
 ## Entrar com os usuários de demonstração
 
@@ -38,6 +38,15 @@ cd ~/projects/ceres && scripts/testar.sh
 ```
 
 O script monta o socket do Docker no contêiner de teste e usa a rede do host. Os bancos temporários do Testcontainers publicam uma porta aleatória enquanto o teste roda.
+
+### E2E e carga contra a pilha publicada
+
+```bash
+cd ~/projects/ceres && bash scripts/testar-pilha.sh e2e     # fluxo central, notificação pelo worker e anonimização
+cd ~/projects/ceres && bash scripts/testar-pilha.sh carga   # p95 por rota; resultado e método em docs/slo.md
+```
+
+Cada teste cria uma revenda descartável (`teste-e2e` ou `teste-carga`), marcada no banco como descartável, e a apaga no fim, mesmo com falha. As revendas de demonstração não são tocadas: a ferramenta (`apps/api/dist/revenda-teste.js`, rodada no contêiner `migrate` com o papel dono) só apaga revenda com essa marca. A senha da revenda de teste é aleatória e vai pela entrada padrão, sem aparecer em `ps` ou `docker inspect`. Os testes entram pelo nginx em `127.0.0.1:8120` e fazem poucos logins, abaixo do limite de 20 por minuto por IP. Na carga, `VISITAS`, `CONCORRENCIA` e `SEGUNDOS` ajustam o volume prévio, os usuários simultâneos e a duração.
 
 ## Remover tudo
 

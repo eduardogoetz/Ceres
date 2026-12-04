@@ -10,7 +10,7 @@ SaaS multi-tenant de assistência técnica agronômica para revendas de insumos 
 | 1 | Autenticação, tenants, RLS, CRUD de produtores e lavouras | concluída |
 | 2 | Visita, recomendação, comprovante, histórico | concluída |
 | 3 | Outbox, fila, worker, notificação, idempotência, fair queuing | concluída |
-| 4 | Testes de isolamento, idempotência e e2e, CI, SLO | pendente |
+| 4 | Testes de isolamento, idempotência e e2e, CI, SLO | concluída (o CI só roda quando o repositório existir) |
 
 ## Como subir
 
@@ -33,6 +33,13 @@ Com Docker (typecheck, unidade e integração com PostgreSQL real via Testcontai
 scripts/testar.sh
 ```
 
+E2E e carga, contra a pilha já no ar:
+
+```bash
+bash scripts/testar-pilha.sh e2e
+bash scripts/testar-pilha.sh carga
+```
+
 Só typecheck e testes de unidade, com Node 24 e sem Docker:
 
 ```bash
@@ -43,5 +50,9 @@ npm ci && npm run typecheck && npm test
 
 - [Arquitetura e decisões](docs/arquitetura.md)
 - [Servidor: publicar, acessar e remover](docs/servidor.md)
+- [Contrato da API](docs/contrato-api.md)
+- [LGPD](docs/lgpd.md)
+- [SLO, carga e pirâmide de testes](docs/slo.md)
+- [Design da interface](docs/design.md)
 - [Diário das fases](docs/fases.md)
 - [Pendências para publicar no GitHub](docs/github.md)
