@@ -19,3 +19,11 @@ Verificado no servidor: typecheck, 11 testes de unidade e 13 de integração com
 Não verificado: as telas em um navegador, no celular e com leitor de tela; o tempo de resposta do login para revenda inexistente.
 
 Pendente para as próximas fases: LGPD (trilha de acesso e exclusão do titular), filtro de lavouras por produtor na tela, rotas por URL.
+
+## Fase 2: visita, recomendação, comprovante e histórico (04/12/2026)
+
+Entregue: safras, visitas, recomendações imutáveis com protocolo e hash, comprovante imprimível com nota de LGPD, histórico por lavoura e safra, trilha de acesso e visão do produtor. Interface redesenhada para PC e celular conforme `design.md`.
+
+Verificado no servidor: typecheck, 23 testes de unidade e 19 de integração (inclui o fluxo central ponta a ponta).
+
+Revisão de UI: 10 correções em `design-revisao.md`. Não verificado: impressão real, leitor de tela, zoom de 200%.

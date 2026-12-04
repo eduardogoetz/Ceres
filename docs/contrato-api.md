@@ -80,3 +80,13 @@ Toda leitura de comprovante e de histórico grava trilha de acesso (usuário, re
 ### Demonstração
 
 O agrônomo tem CREA fictício. O usuário `produtor@<slug>.test` é ligado a um produtor de demonstração com uma lavoura e uma safra.
+
+## Fase 3
+
+- Emitir recomendação grava recomendação e `evento_outbox` (`id`, `tenant_id`, `tipo`, `payload`, `processado_em`) na **mesma transação**. O payload leva identificadores, sem dados pessoais.
+- O worker faz o relay (outbox → RabbitMQ, com confirmação de publicação) e o consumo. Papel de banco próprio, sem `BYPASSRLS`: descobre os tenants com pendência por uma função mínima e trabalha em cada um com o tenant setado.
+- Idempotência por id do evento: processar 2x produz 1 notificação, garantido por restrição no banco, inclusive com entregas concorrentes.
+- Fair queuing: rodízio por tenant; um pico de uma revenda não atrasa as outras (teste: 100 eventos de A e 1 de B, B sai entre os primeiros).
+- Falha no envio: novas tentativas com limite; depois, fila de mensagens mortas.
+- Envio simulado (sem gateway real), atrás de uma interface. Notificação registra canal e instante, sem copiar o telefone em log.
+- Após notificar, `situacao` vira `notificada`. O comprovante ganha `"notificacao": { "canal", "enviadaEm" } | null`; o `hash` não muda.
