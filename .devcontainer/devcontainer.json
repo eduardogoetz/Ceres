@@ -1,0 +1,8 @@
+{
+  "name": "Ceres",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24",
+  "features": { "ghcr.io/devcontainers/features/docker-in-docker:2": {} },
+  "forwardPorts": [8120],
+  "portsAttributes": { "8120": { "label": "Ceres", "onAutoForward": "openBrowser" } },
+  "postStartCommand": "bash scripts/iniciar.sh"
+}

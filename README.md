@@ -10,7 +10,13 @@ SaaS multi-tenant de assistência técnica agronômica para revendas de insumos 
 | 1 | Autenticação, tenants, RLS, CRUD de produtores e lavouras | concluída |
 | 2 | Visita, recomendação, comprovante, histórico | concluída |
 | 3 | Outbox, fila, worker, notificação, idempotência, fair queuing | concluída |
-| 4 | Testes de isolamento, idempotência e e2e, CI, SLO | concluída (o CI só roda quando o repositório existir) |
+| 4 | Testes de isolamento, idempotência e e2e, CI, SLO | concluída |
+
+## Rodar pelo GitHub (Codespaces)
+
+No repositório: **Code → Codespaces → Create codespace on main**. A pilha sobe sozinha e a porta 8120 abre no navegador (aba *Ports*). A senha de demonstração sai com `grep ^SENHA_DEMO= .env`. O Codespaces consome a cota gratuita da conta; pare-o quando terminar.
+
+O GitHub Pages não serve para o Ceres: ele publica só arquivos estáticos, sem API, banco nem fila.
 
 ## Como subir
 
@@ -55,4 +61,3 @@ npm ci && npm run typecheck && npm test
 - [SLO, carga e pirâmide de testes](docs/slo.md)
 - [Design da interface](docs/design.md)
 - [Diário das fases](docs/fases.md)
-- [Pendências para publicar no GitHub](docs/github.md)

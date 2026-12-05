@@ -66,4 +66,4 @@ A base é a unidade, mas a integração é quase do mesmo tamanho, e de propósi
 
 ## CI
 
-`.github/workflows/ci.yml` roda typecheck, unidade, integração (Testcontainers com o Docker do runner) e build a cada push na `main` e a cada pull request. Só passa a rodar quando o repositório existir no GitHub. O e2e e a carga precisam da pilha publicada e ficam fora do CI.
+`.github/workflows/ci.yml` roda typecheck, unidade, integração (Testcontainers com o Docker do runner) e build a cada push na `main` e a cada pull request. O e2e e a carga precisam da pilha publicada e ficam fora do CI.

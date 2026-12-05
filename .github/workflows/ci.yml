@@ -1,4 +1,3 @@
-# Só roda quando o repositório existir no GitHub (ver docs/github.md).
 # Os testes de integração sobem PostgreSQL e RabbitMQ com Testcontainers, usando o Docker do runner.
 name: CI
 
